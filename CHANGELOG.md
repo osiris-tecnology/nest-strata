@@ -1,0 +1,17 @@
+# Changelog
+
+# 1.0.0 (2026-12-28)
+
+### ✨ Features
+
+- Add nest-strata cli ([892c319](https://github.com/osiris-tecnology/nest-strata/commit/892c319))
+
+### 🐛 Bug Fixes
+
+- Show the result and exit with an error when generation fails ([8f68a9b](https://github.com/osiris-tecnology/nest-strata/commit/8f68a9b))
+- Write files when --model is used ([850ac3a](https://github.com/osiris-tecnology/nest-strata/commit/850ac3a))
+
+### 📦 Build
+
+- Update dependencies ([cc1f7f5](https://github.com/osiris-tecnology/nest-strata/commit/cc1f7f5))
+- Use bun check, lint and fmt ([309a59c](https://github.com/osiris-tecnology/nest-strata/commit/309a59c))
