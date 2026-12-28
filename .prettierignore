@@ -1,4 +1,5 @@
 bun.lock
+CHANGELOG.md
 node_modules
 
 # termcn registry code: copied verbatim and refreshed by `shadcn add`

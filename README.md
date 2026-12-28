@@ -24,6 +24,14 @@ nest-strata --repo .
 
 Pick the models, review every file and confirm. `nest-strata --help` lists the options.
 
+To skip the menu and generate every layer of one model:
+
+```bash
+nest-strata --repo . --model Tag
+```
+
+It lists every file and exits with code 1 if anything fails.
+
 ## After generating
 
 ```bash
@@ -40,3 +48,16 @@ bun install
 bun run dev
 bun run check
 ```
+
+## Releases
+
+Every push to `main` that passes CI is released by semantic-release: it picks the version from the commit messages, updates `CHANGELOG.md`, publishes to npm and creates the GitHub release.
+
+| Commit                                  | Release |
+| --------------------------------------- | ------- |
+| `fix:`, `perf:`, `refactor:`, `revert:` | patch   |
+| `feat:`                                 | minor   |
+| `feat!:` or a `BREAKING CHANGE:` footer | major   |
+| anything else                           | none    |
+
+The first release needs an `NPM_TOKEN` repository secret. Once the package exists, you can set `release.yml` as its trusted publisher on npm and delete the secret.
