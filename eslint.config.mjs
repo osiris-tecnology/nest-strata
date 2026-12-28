@@ -9,9 +9,11 @@ import stylistic from '@stylistic/eslint-plugin';
 import noSecrets from 'eslint-plugin-no-secrets';
 import tsParser from '@typescript-eslint/parser';
 import reactHooks from 'eslint-plugin-react-hooks';
+import prettierConfig from 'eslint-config-prettier';
 import perfectionist from 'eslint-plugin-perfectionist';
 import unusedImports from 'eslint-plugin-unused-imports';
 import typescriptEslint from '@typescript-eslint/eslint-plugin';
+import { fixupConfigRules, fixupPluginRules } from '@eslint/compat';
 import preferArrowFunctions from 'eslint-plugin-prefer-arrow-functions';
 import noRelativeImportPaths from 'eslint-plugin-no-relative-import-paths';
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
@@ -46,19 +48,24 @@ const projectRules = {
   },
 };
 
-const IMPORT_GROUPS = {
-  lib: ['^@/lib/*'],
-  hooks: ['^@/hooks/*'],
-  ui: ['^@/components/ui/*'],
-  ink: ['^ink$', '^ink-*', '^ink/*'],
-  components: ['^@/components/(?!ui/)*'],
-  react: ['^react$', '^react-*', '^react/*'],
-};
+const IMPORT_GROUPS = [
+  { groupName: 'lib', elementNamePattern: '^@/lib/*' },
+  { groupName: 'hooks', elementNamePattern: '^@/hooks/*' },
+  { groupName: 'ui', elementNamePattern: '^@/components/ui/*' },
+  { groupName: 'ink', elementNamePattern: ['^ink$', '^ink-*', '^ink/*'] },
+  { groupName: 'components', elementNamePattern: '^@/components/(?!ui/)*' },
+  {
+    groupName: 'react',
+    elementNamePattern: ['^react$', '^react-*', '^react/*'],
+  },
+];
 
 const config = [
   comments.recommended,
 
-  ...compat.extends('airbnb'),
+  ...fixupConfigRules(compat.extends('airbnb')),
+
+  prettierConfig,
 
   {
     ignores: [
@@ -111,17 +118,17 @@ const config = [
     },
 
     plugins: {
-      react,
       promise,
       unicorn,
       perfectionist,
-      'import': importPlugin,
       'project': projectRules,
       '@stylistic': stylistic,
       'no-secrets': noSecrets,
       'react-hooks': reactHooks,
       'unused-imports': unusedImports,
+      'react': fixupPluginRules(react),
       '@typescript-eslint': typescriptEslint,
+      'import': fixupPluginRules(importPlugin),
       'prefer-arrow-functions': preferArrowFunctions,
       'no-relative-import-paths': noRelativeImportPaths,
     },
@@ -315,7 +322,7 @@ const config = [
         {
           order: 'asc',
           type: 'line-length',
-          groups: ['multiline', 'unknown', 'shorthand'],
+          groups: ['multiline-prop', 'unknown', 'shorthand-prop'],
         },
       ],
 
@@ -326,32 +333,6 @@ const config = [
           args: 'after-used',
           varsIgnorePattern: '^_',
           argsIgnorePattern: '^_',
-        },
-      ],
-
-      'perfectionist/sort-objects': [
-        'error',
-        {
-          order: 'asc',
-          type: 'line-length',
-          groups: ['id', 'unknown'],
-
-          customGroups: {
-            id: '^id$',
-          },
-        },
-      ],
-
-      'perfectionist/sort-object-types': [
-        'error',
-        {
-          order: 'asc',
-          type: 'line-length',
-          groups: ['id', 'unknown'],
-
-          customGroups: {
-            id: '^id$',
-          },
         },
       ],
 
@@ -379,7 +360,39 @@ const config = [
         },
       ],
 
-      'unicorn/prevent-abbreviations': [
+      'perfectionist/sort-objects': [
+        'error',
+        {
+          order: 'asc',
+          type: 'line-length',
+          groups: ['id', 'unknown'],
+
+          customGroups: [
+            {
+              groupName: 'id',
+              elementNamePattern: '^id$',
+            },
+          ],
+        },
+      ],
+
+      'perfectionist/sort-object-types': [
+        'error',
+        {
+          order: 'asc',
+          type: 'line-length',
+          groups: ['id', 'unknown'],
+
+          customGroups: [
+            {
+              groupName: 'id',
+              elementNamePattern: '^id$',
+            },
+          ],
+        },
+      ],
+
+      'unicorn/name-replacements': [
         'error',
         {
           replacements: {
@@ -389,6 +402,10 @@ const config = [
 
             args: {
               arguments: false,
+            },
+
+            repo: {
+              repository: false,
             },
 
             env: {
@@ -450,17 +467,14 @@ const config = [
         'error',
         {
           order: 'asc',
+          newlinesBetween: 1,
+
           type: 'line-length',
 
-          newlinesBetween: 'always',
-
-          customGroups: {
-            type: IMPORT_GROUPS,
-            value: IMPORT_GROUPS,
-          },
+          customGroups: IMPORT_GROUPS,
           groups: [
             'side-effect',
-            'type',
+            'type-import',
             'react',
             'ink',
             ['builtin', 'external'],
@@ -469,10 +483,10 @@ const config = [
             'hooks',
             'lib',
             'internal',
-            'internal-type',
-            ['parent-type', 'sibling-type', 'index-type'],
+            'type-internal',
+            ['type-parent', 'type-sibling', 'type-index'],
             ['parent', 'sibling', 'index'],
-            'object',
+            'ts-equals-import',
             'unknown',
           ],
         },
@@ -525,11 +539,19 @@ const config = [
   },
 
   {
+    files: ['*.config.{ts,mjs}'],
+
     rules: {
       'import/no-default-export': 'off',
     },
+  },
 
-    files: ['eslint.config.mjs', 'commitlint.config.ts', 'knip.config.ts'],
+  {
+    files: ['release.config.mjs'],
+
+    rules: {
+      'no-template-curly-in-string': 'off',
+    },
   },
 
   {
