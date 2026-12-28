@@ -94,7 +94,7 @@ Every push to `main` that passes CI goes through semantic-release, which picks t
 | `feat!:` or a `BREAKING CHANGE:` footer | major   |
 | anything else                           | none    |
 
-Publishing uses the `NPM_TOKEN` repository secret. To stop depending on it, set `release.yml` as the package's trusted publisher on npm and delete the secret.
+Publishing needs no token: `release.yml` is the trusted publisher of the package on npm. Renaming that file or the repository requires registering it again.
 
 ## 📄 License
 
