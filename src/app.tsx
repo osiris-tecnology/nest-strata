@@ -66,7 +66,6 @@ const LAYER_OPTIONS: { value: Layer; hint: string; label: string }[] = [
   { value: 'nestjs', label: '🔌 NestJS', hint: 'Auto-wire modules' },
 ];
 
-/** Layers that actually produce files (nestjs only wires existing modules). */
 const FILE_LAYERS: Layer[] = [
   'domain',
   'application',
@@ -75,7 +74,7 @@ const FILE_LAYERS: Layer[] = [
 ];
 
 const LAYER_LABEL: Record<Layer, string> = Object.fromEntries(
-  LAYER_OPTIONS.map(o => [o.value, o.label]),
+  LAYER_OPTIONS.map(option => [option.value, option.label]),
 ) as Record<Layer, string>;
 
 const NEST_WIRE = 'nestjs:wire';
@@ -86,7 +85,6 @@ const AUTO_MODEL = CLI.model;
 const START_DIR = CLI.repo ?? CONFIG.lastRepo ?? process.cwd();
 const isDryRun = CLI.dryRun;
 
-/** Runs `fn`, falling back to `fallback` if it throws. */
 const attempt = <T,>(function_: () => T, fallback: T): T => {
   try {
     return function_();
@@ -113,7 +111,6 @@ export const App = () => {
   const [isTypingPath, setIsTypingPath] = useState(false);
   const [pathError, setPathError] = useState('');
 
-  // Multi-model selection + per-model edited fields.
   const [modelSelection, setModelSelection] = useState<string[]>([]);
   const [names, setNames] = useState<string[]>(AUTO_MODEL ? [AUTO_MODEL] : []);
   const [fieldsByModel, setFieldsByModel] = useState<
@@ -137,19 +134,17 @@ export const App = () => {
     [generator],
   );
 
-  // Files each selected model could generate (used by the Selective tree).
   const filesByModel = useMemo(
     () =>
       Object.fromEntries(
-        names.map(n => [
-          n,
-          attempt<GenFile[]>(() => generator.planFiles(n, FILE_LAYERS), []),
+        names.map(name => [
+          name,
+          attempt<GenFile[]>(() => generator.planFiles(name, FILE_LAYERS), []),
         ]),
       ),
     [generator, names],
   );
 
-  // Jobs as chosen in the wizard, before the per-file review.
   const plannedJobs = useMemo<GenJob[]>(() => {
     if (isAuto) {
       return [
@@ -162,11 +157,11 @@ export const App = () => {
     }
 
     if (mode === 'full') {
-      return names.map(n => ({
-        name: n,
+      return names.map(name => ({
+        name,
         layers: ALL_LAYERS,
         selectedRelPaths: null,
-        fields: fieldsByModel[n],
+        fields: fieldsByModel[name],
       }));
     }
 
@@ -175,10 +170,10 @@ export const App = () => {
       ...(shouldWireNest ? (['nestjs'] as Layer[]) : []),
     ];
 
-    return names.map(n => ({
-      name: n,
+    return names.map(name => ({
+      name,
       layers: jobLayers,
-      fields: fieldsByModel[n],
+      fields: fieldsByModel[name],
       selectedRelPaths: selectedRelativePaths,
     }));
   }, [
@@ -190,20 +185,19 @@ export const App = () => {
     selectedRelativePaths,
   ]);
 
-  // Jobs with the review applied: rejected new files dropped, approved overwrites attached.
   const jobs = useMemo<GenJob[]>(() => {
     if (!review) return plannedJobs;
     const exclude = new Set(review.exclude);
     const overwrite = new Set(review.overwrite);
 
     return plannedJobs.map(job => {
-      const planned = (filesByModel[job.name] ?? []).map(f => f.relPath);
+      const planned = (filesByModel[job.name] ?? []).map(file => file.relPath);
       const base = job.selectedRelPaths ?? planned;
 
       return {
         ...job,
-        overwritePaths: base.filter(p => overwrite.has(p)),
-        selectedRelPaths: base.filter(p => !exclude.has(p)),
+        overwritePaths: base.filter(path => overwrite.has(path)),
+        selectedRelPaths: base.filter(path => !exclude.has(path)),
       };
     });
   }, [plannedJobs, review, filesByModel]);
@@ -231,7 +225,6 @@ export const App = () => {
     }
   };
 
-  // Global back navigation (steps whose child widgets don't consume Esc).
   useInput(
     (_input, key) => {
       if (key.escape) goBack();
@@ -239,7 +232,6 @@ export const App = () => {
     { isActive: !isFinished && BACK_STEPS.includes(step) },
   );
 
-  // Esc leaves the typed-path input and returns to the folder browser.
   useInput(
     (_input, key) => {
       if (key.escape) {
@@ -250,7 +242,6 @@ export const App = () => {
     { isActive: step === 'repo' && isTypingPath },
   );
 
-  // Tab in the folder browser switches to typing a path.
   useInput(
     (_input, key) => {
       if (key.tab) setIsTypingPath(true);
@@ -258,7 +249,6 @@ export const App = () => {
     { isActive: step === 'repo' && !isTypingPath },
   );
 
-  // Once done (interactive), the results list keeps ↑/↓; q / Enter / Esc quit.
   useInput(
     (input, key) => {
       if (input === 'q' || key.return || key.escape) exit();
@@ -268,9 +258,9 @@ export const App = () => {
 
   useEffect(() => {
     if (isFinished && isAuto) {
-      const t = setTimeout(() => exit(), 400);
+      const timer = setTimeout(() => exit(), 400);
 
-      return () => clearTimeout(t);
+      return () => clearTimeout(timer);
     }
   }, [isFinished, isAuto, exit]);
 
@@ -288,9 +278,9 @@ export const App = () => {
     setNames(chosen);
     setFieldsByModel(
       Object.fromEntries(
-        chosen.map(n => [
-          n,
-          attempt<PrismaField[]>(() => generator.getModelFields(n), []),
+        chosen.map(name => [
+          name,
+          attempt<PrismaField[]>(() => generator.getModelFields(name), []),
         ]),
       ),
     );
@@ -413,7 +403,7 @@ export const App = () => {
                   value={modelSelection}
                   onSubmit={confirmModels}
                   onChange={setModelSelection}
-                  nodes={models.map(m => ({ value: m, label: m }))}
+                  nodes={models.map(model => ({ value: model, label: model }))}
                 />
               </Box>
             </>
@@ -436,9 +426,9 @@ export const App = () => {
           <Box marginTop={1}>
             <FieldEditor
               onBack={() => {
-                if (currentModelIndex > 0)
+                if (currentModelIndex > 0) {
                   setCurrentModelIndex(index => index - 1);
-                else setStep('model');
+                } else setStep('model');
               }}
               onSubmit={edited => {
                 setFieldsByModel(previous => ({
@@ -492,7 +482,7 @@ export const App = () => {
                 } else {
                   const allRelativePaths = Object.values(filesByModel)
                     .flat()
-                    .map(f => f.relPath);
+                    .map(file => file.relPath);
                   setTreeSelection([...allRelativePaths, NEST_WIRE]);
                   setStep('layers');
                 }
@@ -508,7 +498,7 @@ export const App = () => {
             const layerNodes: TreeMultiSelectNode[] = FILE_LAYERS.flatMap(
               layer => {
                 const layerFiles = (filesByModel[model] ?? []).filter(
-                  f => f.layer === layer,
+                  file => file.layer === layer,
                 );
                 if (layerFiles.length === 0) return [];
 
@@ -517,9 +507,9 @@ export const App = () => {
                     label: LAYER_LABEL[layer],
                     value: `${model}:layer:${layer}`,
                     hint: `${layerFiles.length} files`,
-                    children: layerFiles.map(f => ({
-                      value: f.relPath,
-                      label: f.relPath.replace(/^src\//, ''),
+                    children: layerFiles.map(file => ({
+                      value: file.relPath,
+                      label: file.relPath.replace(/^src\//, ''),
                     })),
                   },
                 ];
@@ -541,7 +531,9 @@ export const App = () => {
             hint: 'DatabaseModule + HTTPModule',
           });
 
-          const fileCount = treeSelection.filter(v => v !== NEST_WIRE).length;
+          const fileCount = treeSelection.filter(
+            value => value !== NEST_WIRE,
+          ).length;
 
           return (
             <Box flexDirection="column">
@@ -556,7 +548,9 @@ export const App = () => {
                 <TreeMultiSelect
                   onSubmit={vals => {
                     setShouldWireNest(vals.includes(NEST_WIRE));
-                    setSelectedRelativePaths(vals.filter(v => v !== NEST_WIRE));
+                    setSelectedRelativePaths(
+                      vals.filter(value => value !== NEST_WIRE),
+                    );
                     setStep('preview');
                   }}
                   height={16}
@@ -590,7 +584,6 @@ export const App = () => {
           repoRoot={repoRoot}
           runLint={CLI.runLint}
           dryRun={isDryRun || isAuto}
-          // After a review, per-file decisions (job.overwritePaths) are authoritative.
           overwrite={!review && CLI.overwrite}
         />
       )}

@@ -1,9 +1,5 @@
 import { type Shortcut } from '@/components/ui/keyboard-shortcuts';
 
-/**
- * Key bindings per screen. Each screen renders its own map with `<Help compact>`
- * and `--help` lists all of them, so hints and docs never drift apart.
- */
 export const KEYMAPS = {
   'Repository': {
     type: 'filter folders',

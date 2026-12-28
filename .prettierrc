@@ -3,6 +3,5 @@
   "singleQuote": true,
   "arrowParens": "avoid",
   "trailingComma": "all",
-  "plugins": ["prettier-plugin-packagejson"],
   "quoteProps": "consistent"
 }

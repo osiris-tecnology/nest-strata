@@ -20,19 +20,11 @@ const UP = '__up__';
 
 export type DirectoryPickerProps = {
   isActive?: boolean;
-  /** Directory the browser starts in. */
   initialPath: string;
   windowSize?: number;
-  /** Called with the absolute path once the user confirms a compatible repo. */
   onSelect: (path: string) => void;
 };
 
-/**
- * Filesystem browser: arrow/Enter to enter a folder, ".." to go up, and a
- * pinned "use this directory" action to confirm the current path. A directory
- * can only be confirmed when it is a scaffolder-compatible repo (has
- * `prisma/schema.prisma` + `src/infrastructure`).
- */
 export const DirectoryPicker = ({
   onSelect,
   initialPath,

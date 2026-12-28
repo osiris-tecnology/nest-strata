@@ -3,13 +3,12 @@ import globals from 'globals';
 import react from 'eslint-plugin-react';
 import unicorn from 'eslint-plugin-unicorn';
 import promise from 'eslint-plugin-promise';
-import prettier from 'eslint-plugin-prettier';
 import { FlatCompat } from '@eslint/eslintrc';
 import importPlugin from 'eslint-plugin-import';
+import stylistic from '@stylistic/eslint-plugin';
 import noSecrets from 'eslint-plugin-no-secrets';
 import tsParser from '@typescript-eslint/parser';
 import reactHooks from 'eslint-plugin-react-hooks';
-import prettierConfig from 'eslint-config-prettier';
 import perfectionist from 'eslint-plugin-perfectionist';
 import unusedImports from 'eslint-plugin-unused-imports';
 import typescriptEslint from '@typescript-eslint/eslint-plugin';
@@ -22,6 +21,30 @@ const compat = new FlatCompat({
   baseDirectory: import.meta.dirname,
   recommendedConfig: js.configs.recommended,
 });
+
+const projectRules = {
+  rules: {
+    'no-comments': {
+      meta: {
+        schema: [],
+        type: 'suggestion',
+        messages: {
+          comment: 'Remove the comment and make the names explain the code',
+        },
+      },
+
+      create: context => ({
+        Program: () => {
+          context.sourceCode.getAllComments().forEach(comment => {
+            if (comment.type !== 'Shebang') {
+              context.report({ loc: comment.loc, messageId: 'comment' });
+            }
+          });
+        },
+      }),
+    },
+  },
+};
 
 const IMPORT_GROUPS = {
   lib: ['^@/lib/*'],
@@ -37,14 +60,10 @@ const config = [
 
   ...compat.extends('airbnb'),
 
-  // Turns off airbnb's formatting rules that fight Prettier.
-  prettierConfig,
-
   {
     ignores: [
       'dist/**',
       'node_modules/**',
-      // termcn registry code: copied verbatim and refreshed by `shadcn add`.
       'src/components/ui/**',
       'src/hooks/**',
       'src/lib/terminal-*.ts',
@@ -95,9 +114,10 @@ const config = [
       react,
       promise,
       unicorn,
-      prettier,
       perfectionist,
       'import': importPlugin,
+      'project': projectRules,
+      '@stylistic': stylistic,
       'no-secrets': noSecrets,
       'react-hooks': reactHooks,
       'unused-imports': unusedImports,
@@ -115,22 +135,18 @@ const config = [
       'unicorn/no-null': 'off',
       'no-else-return': 'error',
       'react/jsx-indent': 'off',
-      // TypeScript already checks return paths; this one flags every
-      // useEffect that only returns a cleanup on some branches.
       'consistent-return': 'off',
       'promise/no-native': 'off',
       'promise/avoid-new': 'warn',
       'react/jsx-no-undef': 'off',
       'operator-linebreak': 'off',
-      'prettier/prettier': 'error',
       'react/jsx-max-depth': 'off',
       'promise/no-nesting': 'warn',
-      'no-inline-comments': 'error',
       'react/jsx-sort-props': 'off',
       'object-curly-newline': 'off',
+      'project/no-comments': 'error',
       'promise/valid-params': 'warn',
       'react/jsx-uses-vars': 'error',
-      'no-warning-comments': 'error',
       'react/jsx-no-literals': 'off',
       'promise/param-names': 'error',
       'function-paren-newline': 'off',
@@ -158,7 +174,6 @@ const config = [
       'import/prefer-default-export': 'off',
       'react/prefer-read-only-props': 'off',
       'promise/no-return-in-finally': 'warn',
-      'arrow-parens': ['error', 'as-needed'],
       'promise/no-multiple-resolved': 'error',
       'react/jsx-curly-brace-presence': 'off',
       'promise/no-promise-in-callback': 'warn',
@@ -169,16 +184,15 @@ const config = [
       'react/jsx-one-expression-per-line': 'off',
       'unused-imports/no-unused-imports': 'error',
       '@typescript-eslint/no-misused-promises': 'off',
+      'no-empty': ['error', { allowEmptyCatch: true }],
       '@typescript-eslint/no-floating-promises': 'off',
       'react/jsx-no-constructed-context-values': 'off',
-      'quote-props': ['error', 'consistent-as-needed'],
       '@typescript-eslint/consistent-indexed-object-style': 'error',
       '@typescript-eslint/consistent-type-definitions': ['error', 'type'],
       '@eslint-community/eslint-comments/no-use': ['error', { allow: [] }],
 
       'import/consistent-type-specifier-style': ['error', 'prefer-inline'],
 
-      // shadcn/termcn convention: kebab-case file names.
       'unicorn/filename-case': [
         'error',
         {
@@ -275,6 +289,16 @@ const config = [
         },
       ],
 
+      'id-length': [
+        'error',
+        {
+          min: 2,
+          exceptions: ['_'],
+          properties: 'never',
+          exceptionPatterns: ['^[A-Z]$'],
+        },
+      ],
+
       'import/extensions': [
         'error',
         'ignorePackages',
@@ -318,19 +342,6 @@ const config = [
         },
       ],
 
-      'lines-between-class-members': [
-        'error',
-        {
-          enforce: [
-            {
-              prev: 'method',
-              next: 'method',
-              blankLine: 'always',
-            },
-          ],
-        },
-      ],
-
       'perfectionist/sort-object-types': [
         'error',
         {
@@ -341,6 +352,19 @@ const config = [
           customGroups: {
             id: '^id$',
           },
+        },
+      ],
+
+      '@stylistic/lines-between-class-members': [
+        'error',
+        {
+          enforce: [
+            {
+              prev: 'method',
+              next: 'method',
+              blankLine: 'always',
+            },
+          ],
         },
       ],
 
@@ -454,7 +478,7 @@ const config = [
         },
       ],
 
-      'padding-line-between-statements': [
+      '@stylistic/padding-line-between-statements': [
         'error',
         {
           prev: '*',
@@ -501,16 +525,14 @@ const config = [
   },
 
   {
-    files: ['eslint.config.mjs', 'commitlint.config.ts', 'knip.config.ts'],
-
     rules: {
-      'quote-props': 'off',
       'import/no-default-export': 'off',
     },
+
+    files: ['eslint.config.mjs', 'commitlint.config.ts', 'knip.config.ts'],
   },
 
   {
-    // Key order is display order (help hints, theme list).
     files: ['src/lib/shortcuts.ts', 'src/lib/themes.ts'],
 
     rules: {

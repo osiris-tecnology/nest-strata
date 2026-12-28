@@ -7,44 +7,38 @@ import { type PrismaField } from '@/lib/prisma-schema';
 
 export type TemplateField = {
   isInt: boolean;
-  /** true when the Prisma field is not optional (no trailing `?`). */
   required: boolean;
 } & PrismaField;
 
 let isConfigured = false;
 
-/**
- * Registers handlebars-helpers plus the custom helpers the templates in
- * bundled `templates/` rely on, on a shared instance.
- */
 export const getHandlebars = (): typeof Handlebars => {
   if (isConfigured) return Handlebars;
 
   Handlebars.registerHelper(helpers());
 
   const custom: Record<string, (...args: never[]) => unknown> = {
-    snakeCase: (s: string) => snakeCase(s),
-    camelCase: (s: string) => camelCase(s),
-    kebabCase: (s: string) => kebabCase(s),
-    pascalCase: (s: string) => pascalCase(s),
-    camelCasePlural: (s: string) => camelCase(pluralize(s)),
-    kebabCasePlural: (s: string) => kebabCase(pluralize(s)),
-    pascalCasePlural: (s: string) => pascalCase(pluralize(s)),
-    includes: (s: unknown, sub: string) =>
-      typeof s === 'string' ? s.includes(sub) : false,
-    notIncludes: (s: unknown, sub: string) =>
-      typeof s === 'string' ? !s.includes(sub) : true,
+    snakeCase: (value: string) => snakeCase(value),
+    camelCase: (value: string) => camelCase(value),
+    kebabCase: (value: string) => kebabCase(value),
+    pascalCase: (value: string) => pascalCase(value),
+    camelCasePlural: (value: string) => camelCase(pluralize(value)),
+    kebabCasePlural: (value: string) => kebabCase(pluralize(value)),
+    pascalCasePlural: (value: string) => pascalCase(pluralize(value)),
+    includes: (value: unknown, sub: string) =>
+      typeof value === 'string' ? value.includes(sub) : false,
+    notIncludes: (value: unknown, sub: string) =>
+      typeof value === 'string' ? !value.includes(sub) : true,
     hasMoreUniques: (fields: TemplateField[]) =>
-      Array.isArray(fields) && fields.some(f => f.isUnique && f.name !== 'id'),
+      Array.isArray(fields) &&
+      fields.some(field => field.isUnique && field.name !== 'id'),
     uniqueUnion: (fields: TemplateField[]) => {
       const keys = fields
-        .filter(f => f.isUnique && f.name !== 'id')
-        .map(f => `'${f.name}'`);
+        .filter(field => field.isUnique && field.name !== 'id')
+        .map(field => `'${field.name}'`);
 
       return keys.length ? keys.join(' | ') : '';
     },
-    // `(some fields "isOptional")` checks a flag; `(some fields "type" "string")`
-    // compares against a value. Handlebars appends its options object last.
     some: (
       items: Array<Record<string, unknown>>,
       key: string,
@@ -98,13 +92,12 @@ const convertType = (prismaType: string): string => {
   return TYPE_MAP[clean] || clean;
 };
 
-/** Maps Prisma fields to the shape the templates expect (TS types, `required`). */
 export const buildTemplateFields = (fields: PrismaField[]): TemplateField[] =>
   fields
-    .filter(f => f.name !== 'id' && f.name !== '///')
-    .map(f => ({
-      ...f,
-      type: convertType(f.type),
-      required: !f.type.includes('?'),
-      isInt: f.type.replace('?', '') === 'Int',
+    .filter(field => field.name !== 'id' && field.name !== '///')
+    .map(field => ({
+      ...field,
+      type: convertType(field.type),
+      required: !field.type.includes('?'),
+      isInt: field.type.replace('?', '') === 'Int',
     }));

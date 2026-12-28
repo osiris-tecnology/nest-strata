@@ -1,8 +1,3 @@
-/**
- * Command-line flags and environment variables. `NEST_STRATA_*` is the
- * canonical prefix; the legacy `SIMBA_TUI_*` names are still honoured so
- * existing scripts keep working after the rename.
- */
 const argv = process.argv.slice(2);
 
 const hasFlag = (flag: string) => argv.includes(flag);

@@ -7,7 +7,6 @@ import { THEME_NAMES } from '@/lib/themes';
 import { FLAGS, ENV_VARS } from '@/lib/cli';
 import { SHORTCUTS } from '@/lib/shortcuts';
 
-/** Static output for `nest-strata --help`. */
 export const HelpPage = () => (
   <Box gap={1} padding={1} flexDirection="column">
     <HelpScreen
@@ -18,20 +17,20 @@ export const HelpPage = () => (
       description="Pick a repo and Prisma models, edit fields, review every file, then generate domain / application / infrastructure / tests and wire the NestJS modules."
     >
       <HelpScreen.Section label="Options">
-        {FLAGS.map(f => (
+        {FLAGS.map(entry => (
           <HelpScreen.Row
-            key={f.flag}
-            flag={f.flag}
-            description={f.description}
+            key={entry.flag}
+            flag={entry.flag}
+            description={entry.description}
           />
         ))}
       </HelpScreen.Section>
       <HelpScreen.Section label="Environment">
-        {ENV_VARS.map(f => (
+        {ENV_VARS.map(entry => (
           <HelpScreen.Row
-            key={f.flag}
-            flag={f.flag}
-            description={f.description}
+            key={entry.flag}
+            flag={entry.flag}
+            description={entry.description}
           />
         ))}
       </HelpScreen.Section>

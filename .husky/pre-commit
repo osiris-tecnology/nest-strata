@@ -1,2 +1,2 @@
 bun run deadcode || exit 1
-bunx --no-install lint-staged
+bunx --bun lint-staged

@@ -7,12 +7,7 @@ import { useTheme } from '@/components/ui/theme-provider';
 
 export type BannerProps = {
   subtitle?: string;
-  /**
-   * Single-line header. Ink redraws poorly once a frame is taller than the
-   * terminal, so screens after the first trade the ASCII title for rows.
-   */
   compact?: boolean;
-  /** Animate the title by cycling theme colors. Disable for static/CI output. */
   animated?: boolean;
 };
 

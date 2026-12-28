@@ -34,12 +34,10 @@ type Phase =
 type StepStatus = MultiProgressItem['status'];
 
 export type GenerationScreenProps = {
-  /** One or more models to generate in a single run. */
   jobs: GenJob[];
   dryRun: boolean;
   repoRoot: string;
   runLint: boolean;
-  /** Overwrite every existing file (`--yes` / auto mode). */
   overwrite: boolean;
   onComplete: () => void;
 };
@@ -57,7 +55,6 @@ const LOG_HEIGHT = 6;
 
 type Tracked = {
   model: string;
-  /** Produced by NestJS module wiring rather than a planned file. */
   wiring?: boolean;
 } & GenResult;
 
@@ -119,7 +116,6 @@ export const GenerationScreen = ({
       if (!isCancelled) setSteps(previous => ({ ...previous, [id]: status }));
     };
 
-    // Pre-plan every job's files so we can show accurate per-model totals.
     type PlannedJob = {
       job: GenJob;
       files: ReturnType<typeof generator.planFiles>;
@@ -134,7 +130,7 @@ export const GenerationScreen = ({
 
         if (job.selectedRelPaths) {
           const allow = new Set(job.selectedRelPaths);
-          files = files.filter(f => allow.has(f.relPath));
+          files = files.filter(file => allow.has(file.relPath));
         }
 
         return { job, files, ctx: context };
@@ -147,23 +143,25 @@ export const GenerationScreen = ({
     }
 
     setTotals(
-      Object.fromEntries(planned.map(p => [p.job.name, p.files.length])),
+      Object.fromEntries(
+        planned.map(plan => [plan.job.name, plan.files.length]),
+      ),
     );
 
-    const flatFiles = planned.flatMap(p =>
-      p.files.map(file => ({
+    const flatFiles = planned.flatMap(plan =>
+      plan.files.map(file => ({
         file,
-        ctx: p.ctx,
-        model: p.job.name,
+        ctx: plan.ctx,
+        model: plan.job.name,
         overwrite:
-          overwrite || (p.job.overwritePaths?.includes(file.relPath) ?? false),
+          overwrite ||
+          (plan.job.overwritePaths?.includes(file.relPath) ?? false),
       })),
     );
 
     const accumulator: Tracked[] = [];
     let hasSchemaChanged = false;
 
-    // Phase 1: persist edited fields to schema.prisma (per model).
     mark('schema', 'running');
 
     planned.forEach(({ job }) => {
@@ -178,11 +176,10 @@ export const GenerationScreen = ({
     let index = 0;
 
     const finish = async () => {
-      // Wire NestJS modules and register i18n entities for the jobs that need it.
       const wireJobs = planned.filter(
-        p =>
-          p.job.layers.includes('nestjs') ||
-          p.job.layers.includes('infrastructure'),
+        plan =>
+          plan.job.layers.includes('nestjs') ||
+          plan.job.layers.includes('infrastructure'),
       );
 
       if (wireJobs.length > 0) {
@@ -198,18 +195,19 @@ export const GenerationScreen = ({
               ...(job.layers.includes('infrastructure')
                 ? generator.registerI18nEntity(job.name, dryRun)
                 : []),
-            ].map(r => ({ ...r, wiring: true, model: job.name })),
+            ].map(result => ({ ...result, wiring: true, model: job.name })),
           ),
         );
 
         if (!isCancelled) setResults([...accumulator]);
         mark(
           'wiring',
-          accumulator.some(r => r.status === 'error') ? 'error' : 'done',
+          accumulator.some(result => result.status === 'error')
+            ? 'error'
+            : 'done',
         );
       }
 
-      // Format the schema once, if it changed.
       if (hasSchemaChanged && !dryRun) {
         setPhase('formatting');
         mark('format', 'running');
@@ -218,8 +216,6 @@ export const GenerationScreen = ({
         mark('format', result.ok ? 'done' : 'error');
       }
 
-      // Regenerate Prisma client + GraphQL inputs so generated args resolve
-      // before ESLint's type-aware rules run.
       if (hasInfrastructure && !dryRun) {
         setPhase('generating');
         mark('prisma', 'running');
@@ -232,8 +228,11 @@ export const GenerationScreen = ({
         setPhase('linting');
         mark('lint', 'running');
         const created = accumulator
-          .filter(r => r.status === 'created' || r.status === 'overwritten')
-          .map(r => r.relPath);
+          .filter(
+            result =>
+              result.status === 'created' || result.status === 'overwritten',
+          )
+          .map(result => result.relPath);
         const result = await generator.runEslint(created);
         addLog(result.ok ? 'info' : 'warn', result.message);
         mark('lint', result.ok ? 'done' : 'error');
@@ -269,7 +268,6 @@ export const GenerationScreen = ({
       }
     };
 
-    // Give the schema phase a beat to render before writing files.
     timer = setTimeout(step, 60);
 
     return () => {
@@ -289,10 +287,11 @@ export const GenerationScreen = ({
   }
 
   const counts = {
-    error: results.filter(r => r.status === 'error').length,
-    created: results.filter(r => r.status === 'created').length,
-    skipped: results.filter(r => r.status === 'skipped').length,
-    overwritten: results.filter(r => r.status === 'overwritten').length,
+    error: results.filter(result => result.status === 'error').length,
+    created: results.filter(result => result.status === 'created').length,
+    skipped: results.filter(result => result.status === 'skipped').length,
+    overwritten: results.filter(result => result.status === 'overwritten')
+      .length,
   };
 
   const isDone = phase === 'done';
@@ -308,11 +307,11 @@ export const GenerationScreen = ({
     ...jobs.map<MultiProgressItem>(job => {
       const total = totals[job.name] ?? 0;
       const written = results.filter(
-        r => r.model === job.name && !r.wiring,
+        result => result.model === job.name && !result.wiring,
       ).length;
       const value = Math.min(written, total);
       const hasFailed = results.some(
-        r => r.model === job.name && r.status === 'error',
+        result => result.model === job.name && result.status === 'error',
       );
 
       return {
@@ -409,9 +408,9 @@ export const GenerationScreen = ({
       </Box>
 
       <MultiProgress
-        items={progress.map(p => ({
-          ...p,
-          label: p.label.padEnd(LABEL_WIDTH),
+        items={progress.map(entry => ({
+          ...entry,
+          label: entry.label.padEnd(LABEL_WIDTH),
         }))}
         barWidth={28}
         labelWidth={LABEL_WIDTH}
@@ -422,20 +421,22 @@ export const GenerationScreen = ({
         <Text bold>{`Files (${results.length})`}</Text>
         {results.length > 0 && (
           <VirtualList
-            renderItem={r => (
+            renderItem={result => (
               <Box gap={1}>
-                <StatusMessage variant={STATUS_VARIANT[r.status]}>
-                  <Text dimColor>{r.relPath}</Text>
+                <StatusMessage variant={STATUS_VARIANT[result.status]}>
+                  <Text dimColor>{result.relPath}</Text>
                 </StatusMessage>
-                {r.error && <Text color={theme.colors.error}>— {r.error}</Text>}
+                {result.error && (
+                  <Text color={theme.colors.error}>— {result.error}</Text>
+                )}
               </Box>
             )}
             items={results}
             isActive={isDone}
             key={isDone ? 'done' : 'live'}
-            getItemLabel={r => `${r.status} ${r.relPath}`}
             height={Math.min(RESULTS_HEIGHT, results.length)}
-            getItemKey={(r, index) => `${r.relPath}-${index}`}
+            getItemKey={(result, index) => `${result.relPath}-${index}`}
+            getItemLabel={result => `${result.status} ${result.relPath}`}
           />
         )}
       </Box>

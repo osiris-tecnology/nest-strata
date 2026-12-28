@@ -24,11 +24,8 @@ import { KEYMAPS } from '@/lib/shortcuts';
 import { type PrismaField } from '@/lib/prisma-schema';
 
 export type FieldEditorProps = {
-  /** Called when the user presses Esc at the top level (step navigation). */
   onBack?: () => void;
-  /** Fields parsed from the selected Prisma model. */
   initialFields: PrismaField[];
-  /** Called with the final (possibly edited) field set when the user continues. */
   onSubmit: (fields: PrismaField[]) => void;
 };
 
@@ -40,7 +37,6 @@ type Notice = {
   variant: ToastVariant;
 };
 
-/** Scalar Prisma types offered when creating/editing a field. */
 const BASE_TYPES = [
   'String',
   'Int',
@@ -74,14 +70,15 @@ const EMPTY_DRAFT: Draft = {
   defaultValue: '',
 };
 
-const baseType = (t: string): string => t.replace('?', '').replace('[]', '');
+const baseType = (type: string): string =>
+  type.replace('?', '').replace('[]', '');
 
-const describeAttributes = (f: PrismaField): string =>
+const describeAttributes = (field: PrismaField): string =>
   [
-    f.isOptional ? 'optional' : 'required',
-    f.isUnique ? 'unique' : '',
-    f.hasDefault ? `= ${f.defaultValue}` : '',
-    f.isEnum ? 'enum' : '',
+    field.isOptional ? 'optional' : 'required',
+    field.isUnique ? 'unique' : '',
+    field.hasDefault ? `= ${field.defaultValue}` : '',
+    field.isEnum ? 'enum' : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -100,7 +97,6 @@ type TypeCyclerProps = {
   onChange: (value: string) => void;
 };
 
-/** Inline ←/→ picker; registers with the surrounding FocusScope for Tab order. */
 const TypeCycler = ({
   id,
   types,
@@ -113,9 +109,9 @@ const TypeCycler = ({
 
   const { isFocused } = useInteraction(
     (_input, key) => {
-      if (key.leftArrow)
+      if (key.leftArrow) {
         onChange(types[(index - 1 + types.length) % types.length]);
-      else if (key.rightArrow) onChange(types[(index + 1) % types.length]);
+      } else if (key.rightArrow) onChange(types[(index + 1) % types.length]);
     },
     { id },
   );
@@ -155,7 +151,6 @@ type FieldFormBodyProps = {
   setDraft: (patch: Partial<Draft>) => void;
 };
 
-/** Rendered inside <Form> so it can mirror values into the form and read errors. */
 const FieldFormBody = ({
   draft,
   types,
@@ -223,11 +218,6 @@ const FieldFormBody = ({
   );
 };
 
-/**
- * Interactive editor for a Prisma model's fields. Lets the user add, edit and
- * delete fields before generation. Nothing is written back to `schema.prisma`;
- * the edited set is handed to the generator as an in-memory override.
- */
 export const FieldEditor = ({
   onBack,
   onSubmit,
@@ -237,23 +227,19 @@ export const FieldEditor = ({
   const [mode, setMode] = useState<Mode>('list');
   const [notice, setNotice] = useState<null | Notice>(null);
 
-  // Draft state for the add/edit form.
   const [editingIndex, setEditingIndex] = useState<null | number>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const updateDraft = (patch: Partial<Draft>) =>
-    setDraft(d => ({ ...d, ...patch }));
+    setDraft(current => ({ ...current, ...patch }));
 
-  // Index targeted by the pick-edit / pick-delete / confirm-delete flows.
   const [targetIndex, setTargetIndex] = useState<null | number>(null);
 
-  // Enum type -> allowed values, harvested from the original fields so we can
-  // preserve enum metadata when a field keeps its enum type.
   const enumMap = useMemo(
     () =>
       new Map(
         initialFields
-          .filter(f => f.isEnum)
-          .map(f => [baseType(f.type), f.enumType] as const),
+          .filter(field => field.isEnum)
+          .map(field => [baseType(field.type), field.enumType] as const),
       ),
     [initialFields],
   );
@@ -261,18 +247,16 @@ export const FieldEditor = ({
   const types = useMemo(() => [...BASE_TYPES, ...enumMap.keys()], [enumMap]);
   const enumTypes = useMemo(() => new Set(enumMap.keys()), [enumMap]);
 
-  const rows: TableRow[] = fields.map(f => ({
-    name: f.name,
-    type: f.type,
-    attributes: describeAttributes(f),
+  const rows: TableRow[] = fields.map(field => ({
+    name: field.name,
+    type: field.type,
+    attributes: describeAttributes(field),
   }));
 
   const notify = (variant: ToastVariant, message: string) =>
     setNotice(previous => ({ id: (previous?.id ?? 0) + 1, variant, message }));
-  // Stable identity: Toast restarts its timer whenever onDismiss changes.
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  // Escape returns to the list from the pickers (the form handles its own Esc).
   useInput(
     (_input, key) => {
       if (key.escape) setMode('list');
@@ -285,7 +269,6 @@ export const FieldEditor = ({
     },
   );
 
-  // Escape at the top level goes back to the previous step (if allowed).
   useInput(
     (_input, key) => {
       if (key.escape) onBack?.();
@@ -300,31 +283,31 @@ export const FieldEditor = ({
   };
 
   const startEdit = (index: number) => {
-    const f = fields[index];
-    if (!f) return;
+    const field = fields[index];
+    if (!field) return;
     setEditingIndex(index);
     setDraft({
-      name: f.name,
-      unique: f.isUnique,
-      type: baseType(f.type),
-      optional: f.isOptional,
-      defaultValue: f.defaultValue ?? '',
+      name: field.name,
+      unique: field.isUnique,
+      type: baseType(field.type),
+      optional: field.isOptional,
+      defaultValue: field.defaultValue ?? '',
     });
     setMode('form');
   };
 
   const validateName = (value: unknown): null | string => {
-    const v = String(value ?? '').trim();
-    if (!v) return 'Field name is required.';
+    const trimmed = String(value ?? '').trim();
+    if (!trimmed) return 'Field name is required.';
 
-    if (!/^[A-Za-z_]\w*$/.test(v)) {
+    if (!/^[A-Za-z_]\w*$/.test(trimmed)) {
       return 'Use a valid identifier (letters, digits, underscore).';
     }
 
-    const clash = fields.findIndex(f => f.name === v);
+    const clash = fields.findIndex(field => field.name === trimmed);
 
     if (clash !== -1 && clash !== editingIndex) {
-      return `A field named "${v}" already exists.`;
+      return `A field named "${trimmed}" already exists.`;
     }
 
     return null;
@@ -353,7 +336,7 @@ export const FieldEditor = ({
       notify('success', `Added field "${name}".`);
     } else {
       setFields(previous =>
-        previous.map((f, index) => (index === editingIndex ? next : f)),
+        previous.map((field, index) => (index === editingIndex ? next : field)),
       );
       notify('success', `Updated field "${name}".`);
     }
@@ -368,7 +351,6 @@ export const FieldEditor = ({
     setMode('list');
   };
 
-  // ----- LIST MODE -----------------------------------------------------------
   if (mode === 'list') {
     const menu = [
       { value: 'add', hint: 'new column', label: '➕ Add field' },
@@ -428,12 +410,11 @@ export const FieldEditor = ({
     );
   }
 
-  // ----- PICK A FIELD (edit / delete) ---------------------------------------
   if (mode === 'pick-edit' || mode === 'pick-delete') {
     const isDelete = mode === 'pick-delete';
-    const options = fields.map((f, index) => ({
-      hint: f.type,
-      label: f.name,
+    const options = fields.map((field, index) => ({
+      hint: field.type,
+      label: field.name,
       value: String(index),
     }));
 
@@ -462,7 +443,6 @@ export const FieldEditor = ({
     );
   }
 
-  // ----- CONFIRM DELETE ------------------------------------------------------
   if (mode === 'confirm-delete' && targetIndex !== null) {
     const field = fields[targetIndex];
 
@@ -484,7 +464,6 @@ export const FieldEditor = ({
     );
   }
 
-  // ----- ADD / EDIT FORM -----------------------------------------------------
   const title = editingIndex === null ? '➕ Add a new field' : '✏️  Edit field';
 
   return (

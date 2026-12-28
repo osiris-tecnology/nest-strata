@@ -14,11 +14,6 @@ export type SearchableSelectProps = {
   onSubmit: (value: string) => void;
 };
 
-/**
- * Wraps termcn's <Select> with a live text filter and a scrolling window, so it
- * stays usable with long lists (e.g. dozens of Prisma models). Type to filter,
- * arrows to move, Enter to pick.
- */
 export const SearchableSelect = ({
   options,
   onSubmit,
@@ -29,9 +24,9 @@ export const SearchableSelect = ({
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = q
-      ? options.filter(o => o.label.toLowerCase().includes(q))
+    const search = query.trim().toLowerCase();
+    const list = search
+      ? options.filter(option => option.label.toLowerCase().includes(search))
       : options;
 
     return list.slice(0, windowSize);
@@ -40,14 +35,11 @@ export const SearchableSelect = ({
   useInput(
     (input, key) => {
       if (key.backspace || key.delete) {
-        setQuery(q => q.slice(0, -1));
+        setQuery(current => current.slice(0, -1));
 
         return;
       }
 
-      // Capture printable input (single keys, fast typing, or paste). Pure
-      // navigation keys (arrows/return) arrive with an empty `input`, so the
-      // truthiness check below lets <Select> handle them.
       if (
         input &&
         !key.ctrl &&
@@ -55,18 +47,17 @@ export const SearchableSelect = ({
         !key.return &&
         !key.tab &&
         !key.escape &&
-        // Unicode "control" category: Ctrl+<key>, raw escape bytes, DEL.
         !/\p{Cc}/u.test(input)
       ) {
-        setQuery(q => q + input);
+        setQuery(current => current + input);
       }
     },
     { isActive },
   );
 
   const totalMatches = query.trim()
-    ? options.filter(o =>
-        o.label.toLowerCase().includes(query.trim().toLowerCase()),
+    ? options.filter(option =>
+        option.label.toLowerCase().includes(query.trim().toLowerCase()),
       ).length
     : options.length;
 

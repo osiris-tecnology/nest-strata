@@ -18,11 +18,8 @@ import { useInput } from '@/hooks/use-input';
 import { KEYMAPS } from '@/lib/shortcuts';
 import { type GenJob, createGenerator, type ReviewFile } from '@/lib/generator';
 
-/** What the user decided in the review: files to drop and files to overwrite. */
 export type ReviewDecision = {
-  /** New files the user rejected; they are not generated at all. */
   exclude: string[];
-  /** Existing files the user approved for overwrite. */
   overwrite: string[];
 };
 
@@ -31,7 +28,6 @@ export type PreviewScreenProps = {
   dryRun: boolean;
   repoRoot: string;
   onBack: () => void;
-  /** Pre-approve every overwrite (`--yes`). */
   overwriteAll: boolean;
   onContinue: (decision: ReviewDecision) => void;
 };
@@ -51,10 +47,10 @@ type ModelReview = {
 
 type FileState = 'new' | 'modified' | 'unchanged';
 
-const fileState = (f: ReviewFile): FileState => {
-  if (!f.exists) return 'new';
+const fileState = (file: ReviewFile): FileState => {
+  if (!file.exists) return 'new';
 
-  return f.unchanged ? 'unchanged' : 'modified';
+  return file.unchanged ? 'unchanged' : 'modified';
 };
 
 const STATE_SYMBOL: Record<FileState, string> = {
@@ -76,7 +72,6 @@ type CodeBrowserProps = {
   onOpen: (path: string) => void;
 };
 
-/** File list → syntax-highlighted, scrollable rendered output. */
 const CodeBrowser = ({
   files,
   onOpen,
@@ -84,7 +79,7 @@ const CodeBrowser = ({
   openPath,
 }: CodeBrowserProps) => {
   const theme = useTheme();
-  const open = files.find(f => f.relPath === openPath);
+  const open = files.find(file => file.relPath === openPath);
 
   if (open) {
     const lineCount = open.content.split('\n').length;
@@ -114,32 +109,26 @@ const CodeBrowser = ({
 
   return (
     <VirtualList
-      renderItem={(f, _index, active) => (
+      renderItem={(file, _index, active) => (
         <Box gap={1}>
-          <Text color={theme.colors[STATE_COLOR[fileState(f)]]}>
-            {STATE_SYMBOL[fileState(f)]}
+          <Text color={theme.colors[STATE_COLOR[fileState(file)]]}>
+            {STATE_SYMBOL[fileState(file)]}
           </Text>
           <Text bold={active} color={active ? theme.colors.primary : undefined}>
-            {f.relPath}
+            {file.relPath}
           </Text>
         </Box>
       )}
       items={files}
       isActive={isActive}
-      getItemKey={f => f.relPath}
-      getItemLabel={f => f.relPath}
-      onSelect={f => onOpen(f.relPath)}
+      getItemKey={file => file.relPath}
+      getItemLabel={file => file.relPath}
+      onSelect={file => onOpen(file.relPath)}
       height={Math.min(CODE_LIST_HEIGHT, files.length)}
     />
   );
 };
 
-/**
- * Review step: renders every planned file in memory and lets the user decide,
- * per file, what gets written. New files default to "write", changed existing
- * files default to "keep" (unless `--yes`), and byte-identical files are left
- * alone. Nothing is written here.
- */
 export const PreviewScreen = ({
   jobs,
   dryRun,
@@ -158,43 +147,43 @@ export const PreviewScreen = ({
         let diff = { after: '', before: '', changed: false };
 
         try {
-          if (job.fields)
+          if (job.fields) {
             diff = generator.previewModelFields(job.name, job.fields);
-        } catch {
-          /* ignore */
-        }
+          }
+        } catch {}
 
         let files: ReviewFile[] = [];
 
         try {
           files = generator.reviewJob(job);
-        } catch {
-          /* ignore */
-        }
+        } catch {}
 
         return { diff, files, name: job.name };
       }),
     [generator, jobs],
   );
 
-  const allFiles = useMemo(() => reviews.flatMap(r => r.files), [reviews]);
+  const allFiles = useMemo(
+    () => reviews.flatMap(review => review.files),
+    [reviews],
+  );
   const reviewable = useMemo(
-    () => allFiles.filter(f => !f.unchanged),
+    () => allFiles.filter(file => !file.unchanged),
     [allFiles],
   );
   const unchangedCount = allFiles.length - reviewable.length;
 
   const changes = useMemo<FileChangeItem[]>(
     () =>
-      reviewable.map(f =>
-        f.exists
+      reviewable.map(file =>
+        file.exists
           ? {
               type: 'modify',
-              path: f.relPath,
-              after: f.content,
-              before: f.current ?? '',
+              path: file.relPath,
+              after: file.content,
+              before: file.current ?? '',
             }
-          : { type: 'create', path: f.relPath },
+          : { type: 'create', path: file.relPath },
       ),
     [reviewable],
   );
@@ -202,11 +191,18 @@ export const PreviewScreen = ({
   const [accepted, setAccepted] = useState<Set<string>>(
     () =>
       new Set(
-        reviewable.filter(f => !f.exists || overwriteAll).map(f => f.relPath),
+        reviewable
+          .filter(file => !file.exists || overwriteAll)
+          .map(file => file.relPath),
       ),
   );
   const rejected = useMemo(
-    () => new Set(reviewable.map(f => f.relPath).filter(p => !accepted.has(p))),
+    () =>
+      new Set(
+        reviewable
+          .map(file => file.relPath)
+          .filter(path => !accepted.has(path)),
+      ),
     [reviewable, accepted],
   );
 
@@ -222,11 +218,11 @@ export const PreviewScreen = ({
   const submit = () =>
     onContinue({
       exclude: reviewable
-        .filter(f => !f.exists && !accepted.has(f.relPath))
-        .map(f => f.relPath),
+        .filter(file => !file.exists && !accepted.has(file.relPath))
+        .map(file => file.relPath),
       overwrite: reviewable
-        .filter(f => f.exists && accepted.has(f.relPath))
-        .map(f => f.relPath),
+        .filter(file => file.exists && accepted.has(file.relPath))
+        .map(file => file.relPath),
     });
 
   useInput((input, key) => {
@@ -239,13 +235,13 @@ export const PreviewScreen = ({
   });
 
   const writeNew = reviewable.filter(
-    f => !f.exists && accepted.has(f.relPath),
+    file => !file.exists && accepted.has(file.relPath),
   ).length;
   const overwriteCount = reviewable.filter(
-    f => f.exists && accepted.has(f.relPath),
+    file => file.exists && accepted.has(file.relPath),
   ).length;
   const skipCount = rejected.size;
-  const schemaChanges = reviews.filter(r => r.diff.changed);
+  const schemaChanges = reviews.filter(review => review.diff.changed);
 
   return (
     <Box gap={1} flexDirection="column">
@@ -276,7 +272,7 @@ export const PreviewScreen = ({
               changes.length > 0 ? (
                 <FileChange
                   onAcceptAll={() =>
-                    setAccepted(new Set(reviewable.map(f => f.relPath)))
+                    setAccepted(new Set(reviewable.map(file => file.relPath)))
                   }
                   diffContext={2}
                   changes={changes}
@@ -302,14 +298,18 @@ export const PreviewScreen = ({
             content: (
               <Panel title="prisma/schema.prisma">
                 {schemaChanges.length > 0 ? (
-                  schemaChanges.map(r => (
-                    <Box key={r.name} marginBottom={1} flexDirection="column">
+                  schemaChanges.map(review => (
+                    <Box
+                      marginBottom={1}
+                      key={review.name}
+                      flexDirection="column"
+                    >
                       <DiffView
                         context={2}
                         mode="unified"
-                        newText={r.diff.after}
-                        oldText={r.diff.before}
-                        filename={`model ${r.name}`}
+                        newText={review.diff.after}
+                        oldText={review.diff.before}
+                        filename={`model ${review.name}`}
                       />
                     </Box>
                   ))

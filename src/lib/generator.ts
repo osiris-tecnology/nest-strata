@@ -31,11 +31,8 @@ export type Layer =
 
 export type GenFile = {
   layer: Layer;
-  /** Absolute output path. */
   outPath: string;
-  /** Repo-relative output path (for display). */
   relPath: string;
-  /** Absolute path to the .hbs template. */
   template: string;
 };
 
@@ -44,29 +41,20 @@ type WriteStatus = 'created' | 'skipped' | 'overwritten';
 type PreviewFile = {
   layer: Layer;
   relPath: string;
-  /** true when the target file already exists on disk. */
   exists: boolean;
 };
 
-/** A single model's generation request (used for multi-model runs). */
 export type GenJob = {
   name: string;
   layers: Layer[];
-  /** Edited fields to persist/generate with; omit to use the schema as-is. */
   fields?: PrismaField[];
-  /** Existing files approved for overwrite in the review step. */
   overwritePaths?: string[];
-  /** Restrict output to these repo-relative paths; null/omitted = all planned. */
   selectedRelPaths?: null | string[];
 };
 
-/** A planned file rendered in memory, compared against what is on disk. */
 export type ReviewFile = {
-  /** Rendered output. */
   content: string;
-  /** Exists and would be rewritten with identical content. */
   unchanged: boolean;
-  /** Current file content, when it exists. */
   current: null | string;
 } & PreviewFile;
 
@@ -103,7 +91,6 @@ const USE_CASES: UseCase[] = [
   { type: 'plural', name: 'PaginationCursor' },
 ];
 
-/** Activate/Deactivate only make sense for models with an `active` column. */
 const selectUseCases = (fields: PrismaField[]) =>
   fields.some(field => field.name === 'active')
     ? USE_CASES
@@ -119,33 +106,17 @@ const useCaseNames = (model: string, { name, type }: UseCase) => {
 };
 
 export type Generator = {
-  /** Absolute path to the target repository. */
   repoRoot: string;
-  /** Absolute path to the target repo's `prisma/schema.prisma`. */
   schemaPath: string;
   listModels: () => string[];
-  /** Renders a job's files in memory for review; nothing is written. */
   reviewJob: (job: GenJob) => ReviewFile[];
-  /** Returns the parsed Prisma fields for a model (relations excluded). */
   getModelFields: (name: string) => PrismaField[];
-  /** Like planFiles, but annotates each file with whether it already exists. */
   previewPlan: (name: string, layers: Layer[]) => PreviewFile[];
   renderFile: (file: GenFile, context: RenderContext) => string;
   wireNestModules: (name: string, dryRun?: boolean) => GenResult[];
-  /** Runs `prisma format` on the target repo (best-effort). */
   runPrismaFormat: () => Promise<{ ok: boolean; message: string }>;
-  /**
-   * Regenerates the Prisma client and GraphQL inputs (the repo's
-   * `prisma:generate` script when present), so generated args/inputs resolve.
-   */
   runPrismaGenerate: () => Promise<{ ok: boolean; message: string }>;
-  /** Idempotently adds the entity name to every `i18n/locales/<locale>/entities.json`. */
   registerI18nEntity: (name: string, dryRun?: boolean) => GenResult[];
-  /**
-   * Builds the render context for a model. Pass `fieldsOverride` to render with
-   * an edited field set (from the TUI field editor) instead of the fields
-   * currently declared in `schema.prisma`.
-   */
   buildContext: (name: string, fieldsOverride?: PrismaField[]) => RenderContext;
   runEslint: (
     relativePaths: string[],
@@ -155,7 +126,6 @@ export type Generator = {
     layers: Layer[],
     fields?: PrismaField[],
   ) => GenFile[];
-  /** Computes the model block before/after the edits without writing. */
   previewModelFields: (
     name: string,
     fields: PrismaField[],
@@ -166,13 +136,6 @@ export type Generator = {
     overwrite: boolean,
     dryRun?: boolean,
   ) => GenResult;
-  /**
-   * Persists an edited field set back into the model block in
-   * `prisma/schema.prisma`. Performs surgical, attribute-preserving edits:
-   * adds new fields, removes deleted ones and updates name/type/optionality/
-   * `@unique` on kept fields while leaving untracked attributes (`@id`,
-   * `@relation`, `@db.*`, existing `@default(...)`, comments) intact.
-   */
   writeModelFields: (
     name: string,
     fields: PrismaField[],
@@ -182,18 +145,15 @@ export type Generator = {
 
 const TEMPLATE_MARKER = 'templates/domain/entities/entity.hbs';
 
-/**
- * Templates ship with nest-strata, so target repos need no local copy. Walks up
- * from this module because it runs both from `src/lib` and bundled in `dist`.
- */
 const findTemplatesDirectory = (): string => {
   let directory = dirname(fileURLToPath(import.meta.url));
 
   while (!existsSync(resolve(directory, TEMPLATE_MARKER))) {
     const parent = dirname(directory);
 
-    if (parent === directory)
+    if (parent === directory) {
       throw new Error('nest-strata templates not found.');
+    }
 
     directory = parent;
   }
@@ -203,11 +163,6 @@ const findTemplatesDirectory = (): string => {
 
 const TEMPLATES_DIR = findTemplatesDirectory();
 
-/**
- * Builds a generator bound to a specific repository root. Schema and output
- * paths are derived from `repoRoot`, so the same TUI can scaffold into any
- * scaffolder-compatible repo the user selects.
- */
 export const createGenerator = (repoRoot: string): Generator => {
   const root = resolve(repoRoot);
   const SCHEMA_PATH = resolve(root, 'prisma/schema.prisma');
@@ -223,21 +178,18 @@ export const createGenerator = (repoRoot: string): Generator => {
 
   const listModels = (): string[] =>
     parsePrismaSchema(SCHEMA_PATH)
-      .map(m => m.name)
-      .sort((a, b) => a.localeCompare(b));
+      .map(candidate => candidate.name)
+      .sort((first, second) => first.localeCompare(second));
 
   const getModelFields = (name: string): PrismaField[] => {
-    const model = parsePrismaSchema(SCHEMA_PATH).find(m => m.name === name);
+    const model = parsePrismaSchema(SCHEMA_PATH).find(
+      candidate => candidate.name === name,
+    );
     if (!model) throw new Error(`Model "${name}" not found in schema.`);
 
     return model.fields;
   };
 
-  /**
-   * Pure computation of the edited model block. Reads the current schema and
-   * returns the model block before/after the edits plus the full rewritten
-   * schema — without touching disk.
-   */
   const computeModelBlock = (
     name: string,
     fields: PrismaField[],
@@ -249,22 +201,24 @@ export const createGenerator = (repoRoot: string): Generator => {
   } => {
     const schema = readFileSync(SCHEMA_PATH, 'utf8');
     const modelNames = new Set(
-      [...schema.matchAll(/model (\w+) {/g)].map(([, n]) => n),
+      [...schema.matchAll(/model (\w+) {/g)].map(([, modelName]) => modelName),
     );
 
-    // Original scalar/enum field names for this model (relations excluded).
-    const originalNames = new Set(getModelFields(name).map(f => f.name));
-    const editedByName = new Map(fields.map(f => [f.name, f]));
+    const originalNames = new Set(
+      getModelFields(name).map(field => field.name),
+    );
+    const editedByName = new Map(fields.map(field => [field.name, field]));
 
-    // A body line is a "managed field" line when it declares a scalar/enum
-    // column (not a relation, attribute, comment or blank line).
     const fieldNameOf = (line: string): null | string => {
-      const t = line.trim();
-      if (!t || t.startsWith('@') || t.startsWith('//')) return null;
-      const parts = t.split(/\s+/);
+      const trimmed = line.trim();
+
+      if (!trimmed || trimmed.startsWith('@') || trimmed.startsWith('//')) {
+        return null;
+      }
+
+      const parts = trimmed.split(/\s+/);
       if (parts.length < 2) return null;
       const cleanType = parts[1].replace('?', '').replace('[]', '');
-      // Relations are not managed fields.
       if (modelNames.has(cleanType)) return null;
 
       return parts[0];
@@ -274,18 +228,21 @@ export const createGenerator = (repoRoot: string): Generator => {
       const indent = /^(\s*)/.exec(raw)?.[1] ?? '  ';
       const parts = raw.trim().split(/\s+/);
       const [origName, origType, ...attributes] = parts;
-      const hasUnique = attributes.some(a => a.startsWith('@unique'));
+      const hasUnique = attributes.some(attribute =>
+        attribute.startsWith('@unique'),
+      );
 
       if (
         origName === field.name &&
         origType === field.type &&
         hasUnique === field.isUnique
       ) {
-        // Nothing tracked changed → keep original formatting.
         return raw;
       }
 
-      const kept = attributes.filter(a => !a.startsWith('@unique'));
+      const kept = attributes.filter(
+        attribute => !attribute.startsWith('@unique'),
+      );
       if (field.isUnique) kept.unshift('@unique');
 
       return `${indent}${[field.name, field.type, ...kept].join(' ')}`.trimEnd();
@@ -323,7 +280,6 @@ export const createGenerator = (repoRoot: string): Generator => {
 
       indent = /^(\s*)/.exec(raw)?.[1] || indent;
 
-      // Deleted: an original field no longer present in the edited set.
       if (originalNames.has(fieldName) && !editedByName.has(fieldName)) {
         return;
       }
@@ -333,11 +289,10 @@ export const createGenerator = (repoRoot: string): Generator => {
       lastFieldIndex = outLines.length - 1;
     });
 
-    // Append fields that did not exist in the original model.
-    const newFields = fields.filter(f => !originalNames.has(f.name));
+    const newFields = fields.filter(field => !originalNames.has(field.name));
 
     if (newFields.length > 0) {
-      const additions = newFields.map(f => newFieldLine(f, indent));
+      const additions = newFields.map(field => newFieldLine(field, indent));
 
       if (lastFieldIndex >= 0) {
         outLines.splice(lastFieldIndex + 1, 0, ...additions);
@@ -362,10 +317,14 @@ export const createGenerator = (repoRoot: string): Generator => {
     fields: PrismaField[],
   ): { after: string; before: string; changed: boolean } => {
     try {
-      const r = computeModelBlock(name, fields);
-      if (!r) return { after: '', before: '', changed: false };
+      const block = computeModelBlock(name, fields);
+      if (!block) return { after: '', before: '', changed: false };
 
-      return { after: r.after, before: r.before, changed: r.changed };
+      return {
+        after: block.after,
+        before: block.before,
+        changed: block.changed,
+      };
     } catch {
       return { after: '', before: '', changed: false };
     }
@@ -377,9 +336,9 @@ export const createGenerator = (repoRoot: string): Generator => {
     dryRun = false,
   ): { ok: boolean; message: string; changed: boolean } => {
     try {
-      const r = computeModelBlock(name, fields);
+      const block = computeModelBlock(name, fields);
 
-      if (!r) {
+      if (!block) {
         return {
           ok: false,
           changed: false,
@@ -387,13 +346,15 @@ export const createGenerator = (repoRoot: string): Generator => {
         };
       }
 
-      if (r.changed && !dryRun) writeFileSync(SCHEMA_PATH, r.nextSchema);
+      if (block.changed && !dryRun) {
+        writeFileSync(SCHEMA_PATH, block.nextSchema);
+      }
 
-      const summary = r.changed
+      const summary = block.changed
         ? `Updated model ${name} in prisma/schema.prisma${dryRun ? ' (dry-run, not written)' : ''}.`
         : `No schema changes for ${name}.`;
 
-      return { ok: true, message: summary, changed: r.changed };
+      return { ok: true, message: summary, changed: block.changed };
     } catch (error) {
       return {
         ok: false,
@@ -403,14 +364,13 @@ export const createGenerator = (repoRoot: string): Generator => {
     }
   };
 
-  /** Plans every file a model's selected layers produce, mapped to its template. */
   const planFiles = (
     name: string,
     layers: Layer[],
     fields: PrismaField[] = getModelFields(name),
   ): GenFile[] => {
-    const p = pascalCase(name);
-    const k = kebabCase(name);
+    const pascalName = pascalCase(name);
+    const kebabName = kebabCase(name);
     const kp = kebabCase(pluralize(name));
 
     const files: GenFile[] = [];
@@ -422,23 +382,23 @@ export const createGenerator = (repoRoot: string): Generator => {
         relPath: relative(root, outPath),
       });
 
-    const has = (l: Layer) => layers.includes(l);
+    const has = (layer: Layer) => layers.includes(layer);
 
     if (has('domain')) {
       add(
         'domain',
         tpl('domain/entities/entity.hbs'),
-        out(`src/domain/entities/${k}/${p}.ts`),
+        out(`src/domain/entities/${kebabName}/${pascalName}.ts`),
       );
       add(
         'domain',
         tpl('domain/entities/entity.spec.hbs'),
-        out(`src/domain/entities/${k}/${p}.spec.ts`),
+        out(`src/domain/entities/${kebabName}/${pascalName}.spec.ts`),
       );
       add(
         'domain',
         tpl('domain/ports/repository.hbs'),
-        out(`src/domain/ports/repositories/${p}Repository.ts`),
+        out(`src/domain/ports/repositories/${pascalName}Repository.ts`),
       );
     }
 
@@ -446,7 +406,9 @@ export const createGenerator = (repoRoot: string): Generator => {
       add(
         'application',
         tpl('application/dtos/createDTO.hbs'),
-        out(`src/application/dtos/${k}/Create${p}UseCaseDTO.ts`),
+        out(
+          `src/application/dtos/${kebabName}/Create${pascalName}UseCaseDTO.ts`,
+        ),
       );
 
       selectUseCases(fields).forEach(uc => {
@@ -471,49 +433,51 @@ export const createGenerator = (repoRoot: string): Generator => {
       add(
         'infrastructure',
         tpl('infrastructure/adapters/persistence/prisma/mapper.hbs'),
-        out(`${infra}/adapters/persistence/prisma/mappers/Prisma${p}Mapper.ts`),
+        out(
+          `${infra}/adapters/persistence/prisma/mappers/Prisma${pascalName}Mapper.ts`,
+        ),
       );
       add(
         'infrastructure',
         tpl('infrastructure/adapters/persistence/prisma/repository.hbs'),
         out(
-          `${infra}/adapters/persistence/prisma/repositories/Prisma${p}Repository.ts`,
+          `${infra}/adapters/persistence/prisma/repositories/Prisma${pascalName}Repository.ts`,
         ),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/dtos/response.hbs'),
-        out(`${infra}/http/dtos/${k}/${p}ResponseDTO.ts`),
+        out(`${infra}/http/dtos/${kebabName}/${pascalName}ResponseDTO.ts`),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/graphql/resolver.hbs'),
-        out(`${infra}/http/graphql/resolvers/${k}.resolver.ts`),
+        out(`${infra}/http/graphql/resolvers/${kebabName}.resolver.ts`),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/graphql/model.hbs'),
-        out(`${infra}/http/graphql/models/${k}.model.ts`),
+        out(`${infra}/http/graphql/models/${kebabName}.model.ts`),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/graphql/input.hbs'),
-        out(`${infra}/http/graphql/inputs/${k}.input.ts`),
+        out(`${infra}/http/graphql/inputs/${kebabName}.input.ts`),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/graphql/args.hbs'),
-        out(`${infra}/http/graphql/args/${k}.args.ts`),
+        out(`${infra}/http/graphql/args/${kebabName}.args.ts`),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/presenter.hbs'),
-        out(`${infra}/http/presenters/${p}Presenter.ts`),
+        out(`${infra}/http/presenters/${pascalName}Presenter.ts`),
       );
       add(
         'infrastructure',
         tpl('test/in-memory-repository.hbs'),
-        out(`test/repositories/InMemory${p}Repository.ts`),
+        out(`test/repositories/InMemory${pascalName}Repository.ts`),
       );
     }
 
@@ -525,10 +489,10 @@ export const createGenerator = (repoRoot: string): Generator => {
   };
 
   const previewPlan = (name: string, layers: Layer[]): PreviewFile[] =>
-    planFiles(name, layers).map(f => ({
-      layer: f.layer,
-      relPath: f.relPath,
-      exists: existsSync(f.outPath),
+    planFiles(name, layers).map(file => ({
+      layer: file.layer,
+      relPath: file.relPath,
+      exists: existsSync(file.outPath),
     }));
 
   const buildContext = (
@@ -580,13 +544,11 @@ export const createGenerator = (repoRoot: string): Generator => {
     }
   };
 
-  /** Idempotently wires the generated repository into DatabaseModule + HTTPModule. */
   const wireNestModules = (name: string, dryRun = false): GenResult[] => {
     const results: GenResult[] = [];
-    const p = pascalCase(name);
-    const k = kebabCase(name);
+    const pascalName = pascalCase(name);
+    const kebabName = kebabCase(name);
 
-    // DatabaseModule
     const databasePath = out(
       'src/infrastructure/adapters/persistence/prisma/database.module.ts',
     );
@@ -602,11 +564,11 @@ export const createGenerator = (repoRoot: string): Generator => {
       } else {
         let content = readFileSync(databasePath, 'utf8');
 
-        if (content.includes(`Prisma${p}Repository`)) {
+        if (content.includes(`Prisma${pascalName}Repository`)) {
           results.push({ status: 'skipped', relPath: databaseModulePath });
         } else {
-          const importBlock = `import { ${p}Repository } from '@domain/ports/repositories/${p}Repository';\nimport { Prisma${p}Repository } from '@infrastructure/adapters/persistence/prisma/repositories/Prisma${p}Repository';`;
-          const providerBlock = `    {\n      provide: ${p}Repository,\n      useClass: Prisma${p}Repository,\n    },`;
+          const importBlock = `import { ${pascalName}Repository } from '@domain/ports/repositories/${pascalName}Repository';\nimport { Prisma${pascalName}Repository } from '@infrastructure/adapters/persistence/prisma/repositories/Prisma${pascalName}Repository';`;
+          const providerBlock = `    {\n      provide: ${pascalName}Repository,\n      useClass: Prisma${pascalName}Repository,\n    },`;
           content = content.replace(
             /import { Module } from '@nestjs\/common';/,
             `$&\n${importBlock}`,
@@ -619,7 +581,7 @@ export const createGenerator = (repoRoot: string): Generator => {
           content = content.replace(
             /exports:\s*\[((?:.|\n)*?)\]/m,
             (_m, inner) =>
-              `exports: [${inner.trimEnd()}\n    ${p}Repository,\n  ]`,
+              `exports: [${inner.trimEnd()}\n    ${pascalName}Repository,\n  ]`,
           );
           if (!dryRun) writeFileSync(databasePath, content);
           results.push({ status: 'overwritten', relPath: databaseModulePath });
@@ -633,7 +595,6 @@ export const createGenerator = (repoRoot: string): Generator => {
       });
     }
 
-    // HTTPModule
     const httpPath = out('src/infrastructure/http/http.module.ts');
     const httpModulePath = relative(root, httpPath);
 
@@ -647,21 +608,21 @@ export const createGenerator = (repoRoot: string): Generator => {
       } else {
         let content = readFileSync(httpPath, 'utf8');
 
-        if (content.includes(`${p}Resolver`)) {
+        if (content.includes(`${pascalName}Resolver`)) {
           results.push({ status: 'skipped', relPath: httpModulePath });
         } else {
           const useCases = selectUseCases(getModelFields(name)).map(uc =>
             useCaseNames(name, uc),
           );
           const importLines = [
-            `import { ${p}Resolver } from '@infrastructure/http/graphql/resolvers/${k}.resolver';`,
+            `import { ${pascalName}Resolver } from '@infrastructure/http/graphql/resolvers/${kebabName}.resolver';`,
             ...useCases.map(
               ({ folder, className }) =>
                 `import { ${className} } from '@application/${folder}/${className}';`,
             ),
           ].join('\n');
           const providerBlock = [
-            `${p}Resolver`,
+            `${pascalName}Resolver`,
             ...useCases.map(({ className }) => className),
           ]
             .map(provider => `${provider},`)
@@ -697,26 +658,25 @@ export const createGenerator = (repoRoot: string): Generator => {
 
     if (job.selectedRelPaths) {
       const allow = new Set(job.selectedRelPaths);
-      files = files.filter(f => allow.has(f.relPath));
+      files = files.filter(file => allow.has(file.relPath));
     }
 
-    return files.map(f => {
-      const isPresent = existsSync(f.outPath);
-      const current = isPresent ? readFileSync(f.outPath, 'utf8') : null;
-      const content = renderFile(f, context);
+    return files.map(file => {
+      const isPresent = existsSync(file.outPath);
+      const current = isPresent ? readFileSync(file.outPath, 'utf8') : null;
+      const content = renderFile(file, context);
 
       return {
         content,
         current,
-        layer: f.layer,
+        layer: file.layer,
         exists: isPresent,
-        relPath: f.relPath,
+        relPath: file.relPath,
         unchanged: current === content,
       };
     });
   };
 
-  /** Runs `eslint --fix` on the generated files (best-effort). */
   const runEslint = async (
     relativePaths: string[],
   ): Promise<{ ok: boolean; message: string }> => {
@@ -724,8 +684,9 @@ export const createGenerator = (repoRoot: string): Generator => {
       existsSync(resolve(root, path)),
     );
 
-    if (existing.length === 0)
+    if (existing.length === 0) {
       return { ok: true, message: 'No files to lint.' };
+    }
 
     try {
       await run(
@@ -755,7 +716,6 @@ export const createGenerator = (repoRoot: string): Generator => {
     }
   };
 
-  /** Runs `prisma:format` (or `prisma format`) to normalise the schema (best-effort). */
   const runPrismaFormat = async (): Promise<{
     ok: boolean;
     message: string;
@@ -808,7 +768,7 @@ export const createGenerator = (repoRoot: string): Generator => {
   };
 
   const registerI18nEntity = (name: string, dryRun = false): GenResult[] => {
-    const p = pascalCase(name);
+    const pascalName = pascalCase(name);
     const localesDirectory = out('i18n/locales');
 
     if (!existsSync(localesDirectory)) return [];
@@ -824,13 +784,13 @@ export const createGenerator = (repoRoot: string): Generator => {
             readFileSync(localePath, 'utf8'),
           ) as Record<string, string>;
 
-          if (Object.hasOwn(entities, p)) {
+          if (Object.hasOwn(entities, pascalName)) {
             return { relPath: relativePath, status: 'skipped' as const };
           }
 
           const sorted = Object.fromEntries(
-            Object.entries({ ...entities, [p]: p }).sort(([a], [b]) =>
-              a.localeCompare(b),
+            Object.entries({ ...entities, [pascalName]: pascalName }).sort(
+              ([first], [second]) => first.localeCompare(second),
             ),
           );
 
@@ -848,8 +808,6 @@ export const createGenerator = (repoRoot: string): Generator => {
         }
       });
 
-    // nestjs-i18n only regenerates its typings on boot, so patch them too or
-    // `this.i18n.t('entities.<Name>')` fails to typecheck until the app runs.
     const typesPath = out('i18n/generated/index.ts');
 
     if (existsSync(typesPath)) {
@@ -867,9 +825,9 @@ export const createGenerator = (repoRoot: string): Generator => {
       } else {
         const bodyStart = blockStart + blockOpen.length;
         const body = types.slice(bodyStart, types.indexOf('};', bodyStart));
-        const entityLine = `        "${p}": string;\n`;
+        const entityLine = `        "${pascalName}": string;\n`;
 
-        if (body.includes(`"${p}": string;`)) {
+        if (body.includes(`"${pascalName}": string;`)) {
           results.push({ status: 'skipped', relPath: typesRelativePath });
         } else {
           if (!dryRun) {

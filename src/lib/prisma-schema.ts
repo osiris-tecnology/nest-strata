@@ -93,7 +93,6 @@ const parseField = (
   ];
 };
 
-// Parses models, scalar/enum fields, defaults and constraints from schema.prisma.
 const parseModels = (schema: string): PrismaModel[] => {
   const modelNames = [...schema.matchAll(/model (\w+) {/g)].map(
     ([, name]) => name,
