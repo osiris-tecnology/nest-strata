@@ -565,9 +565,9 @@ export const App = () => {
 
       {step === 'preview' && (
         <PreviewScreen
+          dryRun={isDryRun}
           jobs={plannedJobs}
           repoRoot={repoRoot}
-          dryRun={isDryRun || isAuto}
           overwriteAll={CLI.overwrite}
           onContinue={startGeneration}
           onBack={() => setStep(mode === 'full' ? 'mode' : 'layers')}
@@ -581,9 +581,9 @@ export const App = () => {
             setIsFinished(true);
           }}
           jobs={jobs}
+          dryRun={isDryRun}
           repoRoot={repoRoot}
           runLint={CLI.runLint}
-          dryRun={isDryRun || isAuto}
           overwrite={!review && CLI.overwrite}
         />
       )}
