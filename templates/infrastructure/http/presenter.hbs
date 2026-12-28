@@ -1,0 +1,18 @@
+import { type {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { type Complete } from '@domain/shared/helpers/Complete';
+
+import { type {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/dtos/{{ kebabCase name }}/{{ pascalCase name }}ResponseDTO';
+
+export class {{ pascalCase name }}Presenter {
+  static toHTTP({{ camelCase name }}: {{ pascalCase name }}): {{ pascalCase name }}ResponseDTO {
+    return {
+      id: {{ camelCase name }}.id,
+      {{#each fields}}
+        {{#unless isHideField}}
+          {{!-- Nullable column with a default: the entity fills it in, the DTO field is non-null. --}}
+          {{snakeCase name}}: {{camelCase ../name}}.{{camelCase name}}{{#if (and isOptional hasDefault (not isEnum))}} ?? {{{this.defaultValue}}}{{/if}},
+        {{/unless}}
+      {{/each}}
+    } satisfies Complete<{{ pascalCase name }}ResponseDTO>;
+  }
+}

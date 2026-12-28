@@ -1,0 +1,301 @@
+import { randomUUID } from 'node:crypto';
+
+import { factory } from '@test/helpers/factory';
+import { graphql, type InputOf } from '@test/helpers/graphql';
+import { createTestApp, type TestApp } from '@test/helpers/test-app';
+
+const {{pascalCase name}}Fields = graphql(`
+  fragment {{pascalCase name}}Fields on {{pascalCase name}}Model {
+    id
+    {{#each fields}}
+    {{#unless this.isHideField}}
+    {{snakeCase this.name}}
+    {{/unless}}
+    {{/each}}
+  }
+`);
+
+const byId = (first: string, second: string) =>
+  first.localeCompare(second);
+
+describe('{{pascalCase name}} (E2E)', () => {
+  let testApp: TestApp;
+
+  beforeAll(async () => {
+    testApp = await createTestApp();
+  });
+
+  beforeEach(async () => {
+    await testApp.reset();
+  });
+
+  afterAll(async () => {
+    await testApp.close();
+  });
+
+  const seed = () => factory.create(testApp.prisma, '{{pascalCase name}}');
+
+  const count = () => testApp.count('{{pascalCase name}}');
+
+  const findById = (id: string) =>
+    testApp.prisma.orm.{{pascalCase name}}.where({ id }).first();
+
+  const buildInput = async () => {
+    const record = await factory.build(testApp.prisma, '{{pascalCase name}}');
+
+    const input: InputOf<'Create{{pascalCase name}}Input'> = {
+      {{#each fields}}
+      {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+      {{snakeCase this.name}}: record.{{snakeCase this.name}},
+      {{/unless}}
+      {{/each}}
+    };
+
+    return Object.fromEntries(
+      Object.entries(input).filter(([, value]) => value !== undefined),
+    ) as typeof input;
+  };
+
+  describe('authentication', () => {
+    it('should reject queries without a session', async () => {
+      const { data, errors } = await testApp.graphql(
+        graphql('{ {{camelCasePlural name}}Count }'),
+        {},
+        { anonymous: true },
+      );
+
+      expect(data).toBeNull();
+      expect(errors?.[0].status).toBe('UNAUTHENTICATED');
+    });
+  });
+
+  describe('queries', () => {
+    it('should list {{camelCasePlural name}} ordered by id', async () => {
+      const [first, second] = [await seed(), await seed()];
+
+      const { data } = await testApp.graphql(
+        graphql('{ {{camelCasePlural name}} { ...{{pascalCase name}}Fields } }', [{{pascalCase name}}Fields]),
+      );
+
+      const ids = data.{{camelCasePlural name}}.map(item => item.id);
+
+      expect(ids).toEqual(expect.arrayContaining([first.id, second.id]));
+      expect(ids).toEqual(ids.toSorted(byId));
+    });
+
+    it('should find a {{camelCase name}} by id', async () => {
+      const record = await seed();
+
+      const { data } = await testApp.graphql(
+        graphql(
+          `query ($where: {{pascalCase name}}WhereUniqueInput!) { {{camelCase name}}(where: $where) { ...{{pascalCase name}}Fields } }`,
+          [{{pascalCase name}}Fields],
+        ),
+        { where: { id: record.id } },
+      );
+
+      expect(data.{{camelCase name}}).toEqual({
+        id: record.id,
+        {{#each fields}}
+        {{#unless this.isHideField}}
+        {{#if (eq this.type "Date")}}
+        {{#if this.isOptional}}
+        {{snakeCase this.name}}: record.{{snakeCase this.name}}?.toISOString() ?? null,
+        {{else}}
+        {{snakeCase this.name}}: record.{{snakeCase this.name}}.toISOString(),
+        {{/if}}
+        {{else if (and this.isOptional this.hasDefault (not this.isEnum))}}
+        {{!-- Nullable column, non-null GraphQL field: the API falls back to the default. --}}
+        {{snakeCase this.name}}: record.{{snakeCase this.name}} ?? {{{this.defaultValue}}},
+        {{else}}
+        {{snakeCase this.name}}: record.{{snakeCase this.name}},
+        {{/if}}
+        {{/unless}}
+        {{/each}}
+      });
+    });
+
+    it('should return 404 for an unknown {{camelCase name}}', async () => {
+      const { errors } = await testApp.graphql(
+        graphql(
+          `query ($where: {{pascalCase name}}WhereUniqueInput!) { {{camelCase name}}(where: $where) { id } }`,
+        ),
+        { where: { id: randomUUID() } },
+      );
+
+      expect(errors?.[0].status).toBe(404);
+    });
+
+    it('should find the first {{camelCase name}} matching a filter', async () => {
+      await seed();
+      const record = await seed();
+
+      const { data } = await testApp.graphql(
+        graphql(
+          `query ($where: {{pascalCase name}}WhereInput) { {{camelCase name}}First(where: $where) { id } }`,
+        ),
+        { where: { id: { equals: record.id } } },
+      );
+
+      expect(data.{{camelCase name}}First.id).toBe(record.id);
+    });
+
+    it('should count {{camelCasePlural name}}', async () => {
+      const before = await count();
+
+      await seed();
+      await seed();
+
+      const { data } = await testApp.graphql(graphql('{ {{camelCasePlural name}}Count }'));
+
+      expect(data.{{camelCasePlural name}}Count).toBe(before + 2);
+    });
+
+    it('should paginate {{camelCasePlural name}} with a cursor', async () => {
+      await seed();
+      await seed();
+
+      const { data } = await testApp.graphql(
+        graphql(`{ {{camelCasePlural name}}PaginationCursor(first: 1) {
+            totalCount
+            edges { cursor node { id } }
+            pageInfo { hasNextPage endCursor }
+        } }`),
+      );
+
+      const page = data.{{camelCasePlural name}}PaginationCursor;
+
+      expect(page.edges).toHaveLength(1);
+      expect(page.totalCount).toBe(await count());
+      expect(page.pageInfo.hasNextPage).toBe(true);
+      expect(page.pageInfo.endCursor).toBeTruthy();
+    });
+
+    it('should paginate {{camelCasePlural name}} with an offset', async () => {
+      await seed();
+      await seed();
+
+      const { data } = await testApp.graphql(
+        graphql(`{ {{camelCasePlural name}}PaginationOffset(page: 1, limit: 1) {
+            totalCount
+            nodes { id }
+            pageInfo { nextPage isLastPage }
+        } }`),
+      );
+
+      const page = data.{{camelCasePlural name}}PaginationOffset;
+
+      expect(page.nodes).toHaveLength(1);
+      expect(page.totalCount).toBe(await count());
+      expect(page.pageInfo).toEqual({ nextPage: 2, isLastPage: false });
+    });
+  });
+
+  describe('mutations', () => {
+    it('should create a {{camelCase name}}', async () => {
+      const input = await buildInput();
+
+      const { data } = await testApp.graphql(
+        graphql(
+          `mutation (${{camelCase name}}: Create{{pascalCase name}}Input!) { create{{pascalCase name}}({{camelCase name}}: ${{camelCase name}}) { ...{{pascalCase name}}Fields } }`,
+          [{{pascalCase name}}Fields],
+        ),
+        { {{camelCase name}}: input },
+      );
+
+      expect(await findById(data.create{{pascalCase name}}.id)).toMatchObject(input);
+    });
+
+    it('should create many {{camelCasePlural name}}', async () => {
+      const before = await count();
+      const inputs = [await buildInput(), await buildInput()];
+
+      const { data } = await testApp.graphql(
+        graphql(
+          `mutation (${{camelCasePlural name}}: [Create{{pascalCase name}}Input!]!) { createMany{{pascalCasePlural name}}({{camelCasePlural name}}: ${{camelCasePlural name}}) { id } }`,
+        ),
+        { {{camelCasePlural name}}: inputs },
+      );
+
+      expect(data.createMany{{pascalCasePlural name}}).toHaveLength(2);
+      expect(await count()).toBe(before + 2);
+    });
+
+    it('should update a {{camelCase name}}', async () => {
+      const record = await seed();
+      const input = await buildInput();
+
+      await testApp.graphql(
+        graphql(
+          `mutation (${{camelCase name}}: Update{{pascalCase name}}Input!) { update{{pascalCase name}}({{camelCase name}}: ${{camelCase name}}) { id } }`,
+        ),
+        { {{camelCase name}}: { data: input, where: { id: record.id } } },
+      );
+
+      expect(await findById(record.id)).toMatchObject(input);
+    });
+
+    it('should update many {{camelCasePlural name}}', async () => {
+      const records = [await seed(), await seed()];
+      const inputs = [await buildInput(), await buildInput()];
+
+      await testApp.graphql(
+        graphql(
+          `mutation (${{camelCasePlural name}}: [Update{{pascalCase name}}Input!]!) { updateMany{{pascalCasePlural name}}({{camelCasePlural name}}: ${{camelCasePlural name}}) { id } }`,
+        ),
+        {
+          {{camelCasePlural name}}: records.map((record, index) => ({
+            data: inputs[index],
+            where: { id: record.id },
+          })),
+        },
+      );
+
+      for (const [index, record] of records.entries()) {
+        expect(await findById(record.id)).toMatchObject(inputs[index]);
+      }
+    });
+
+    it('should delete a {{camelCase name}}', async () => {
+      const record = await seed();
+
+      const { data } = await testApp.graphql(
+        graphql(
+          `mutation (${{camelCase name}}: Delete{{pascalCase name}}Input!) { delete{{pascalCase name}}({{camelCase name}}: ${{camelCase name}}) { id } }`,
+        ),
+        { {{camelCase name}}: { where: { id: record.id } } },
+      );
+
+      expect(data.delete{{pascalCase name}}.id).toBe(record.id);
+      expect(await findById(record.id)).toBeNull();
+    });
+
+    it('should return 404 when deleting an unknown {{camelCase name}}', async () => {
+      const { errors } = await testApp.graphql(
+        graphql(
+          `mutation (${{camelCase name}}: Delete{{pascalCase name}}Input!) { delete{{pascalCase name}}({{camelCase name}}: ${{camelCase name}}) { id } }`,
+        ),
+        { {{camelCase name}}: { where: { id: randomUUID() } } },
+      );
+
+      expect(errors?.[0].status).toBe(404);
+    });
+
+    it('should delete many {{camelCasePlural name}}', async () => {
+      const records = [await seed(), await seed()];
+
+      const { data } = await testApp.graphql(
+        graphql(
+          `mutation (${{camelCasePlural name}}: [Delete{{pascalCase name}}Input!]!) { deleteMany{{pascalCasePlural name}}({{camelCasePlural name}}: ${{camelCasePlural name}}) { id } }`,
+        ),
+        { {{camelCasePlural name}}: records.map(record => ({ where: { id: record.id } })) },
+      );
+
+      expect(data.deleteMany{{pascalCasePlural name}}).toHaveLength(2);
+
+      for (const record of records) {
+        expect(await findById(record.id)).toBeNull();
+      }
+    });
+  });
+});

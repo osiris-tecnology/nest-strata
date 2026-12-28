@@ -1,0 +1,50 @@
+import { I18nService } from 'nestjs-i18n';
+import { Injectable } from '@nestjs/common';
+
+import { type {{pascalCase name}} } from '@domain/entities/{{ kebabCase name }}/{{pascalCase name}}';
+
+import { type {{pascalCase name}}Repository } from '@domain/ports/repositories/{{pascalCase name}}Repository';
+
+{{#if (some fields "name" "active")}}
+import {
+  type Activate{{pascalCase name}},
+  type Deactivate{{pascalCase name}},
+} from '@domain/ports/repositories/{{pascalCase name}}Repository';
+{{/if}}
+
+import { PrismaService } from '@infrastructure/adapters/persistence/prisma/client/prisma.service';
+import { PrismaRepository } from '@infrastructure/adapters/persistence/prisma/repositories/base/PrismaRepository';
+import { Prisma{{pascalCase name}}Mapper } from '@infrastructure/adapters/persistence/prisma/mappers/Prisma{{pascalCase name}}Mapper';
+
+import { I18nTranslations } from '@i18n/generated';
+
+@Injectable()
+export class Prisma{{pascalCase name}}Repository
+  extends PrismaRepository<'{{pascalCase name}}', {{pascalCase name}}>
+  implements {{pascalCase name}}Repository
+{
+  constructor(prisma: PrismaService, i18n: I18nService<I18nTranslations>) {
+    super(prisma, i18n, {
+      model: '{{pascalCase name}}',
+      entityKey: '{{pascalCase name}}',
+      toDomain: Prisma{{pascalCase name}}Mapper.toDomain,
+      toPrisma: Prisma{{pascalCase name}}Mapper.toPrisma,
+    });
+  }
+
+{{#if (some fields "name" "active")}}
+  async activate(
+    parameters: Activate{{pascalCase name}},
+  ): Promise<{{pascalCase name}}> {
+    return this.update({ ...parameters, data: { active: true } });
+  }
+{{/if}}
+
+{{#if (some fields "name" "active")}}
+  async deactivate(
+    parameters: Deactivate{{pascalCase name}},
+  ): Promise<{{pascalCase name}}> {
+    return this.update({ ...parameters, data: { active: false } });
+  }
+{{/if}}
+}

@@ -1,0 +1,235 @@
+import { UseGuards } from '@nestjs/common';
+import { Args, Query, Mutation, Resolver } from '@nestjs/graphql';
+
+import { Roles, AuthGuard } from '@thallesp/nestjs-better-auth';
+
+import { RelayPagination } from '@domain/shared/pagination/RelayPagination';
+import { OffsetPagination } from '@domain/shared/pagination/OffsetPagination';
+{{#if (hasMoreUniques fields)}}
+import { Where{{ pascalCase name }}Unique } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+{{/if}}
+
+import { Count{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/count-{{ kebabCasePlural name }}/Count{{ pascalCasePlural name }}UseCase';
+import { Create{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/create-{{ kebabCase name }}/Create{{ pascalCase name }}UseCase';
+import { Update{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/update-{{ kebabCase name }}/Update{{ pascalCase name }}UseCase';
+import { Delete{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/delete-{{ kebabCase name }}/Delete{{ pascalCase name }}UseCase';
+import { FindAll{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/find-all-{{ kebabCasePlural name }}/FindAll{{ pascalCasePlural name }}UseCase';
+{{#if (some fields "name" "active")}}
+import { Activate{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/activate-{{ kebabCase name }}/Activate{{ pascalCase name }}UseCase';
+{{/if}}
+import { FindFirst{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/find-first-{{ kebabCase name }}/FindFirst{{ pascalCase name }}UseCase';
+import { FindUnique{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/find-unique-{{ kebabCase name }}/FindUnique{{ pascalCase name }}UseCase';
+{{#if (some fields "name" "active")}}
+import { Deactivate{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/deactivate-{{ kebabCase name }}/Deactivate{{ pascalCase name }}UseCase';
+{{/if}}
+import { CreateMany{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/create-many-{{ kebabCasePlural name }}/CreateMany{{ pascalCasePlural name }}UseCase';
+import { UpdateMany{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/update-many-{{ kebabCasePlural name }}/UpdateMany{{ pascalCasePlural name }}UseCase';
+import { DeleteMany{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/delete-many-{{ kebabCasePlural name }}/DeleteMany{{ pascalCasePlural name }}UseCase';
+import { PaginationCursor{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/pagination-cursor-{{ kebabCasePlural name }}/PaginationCursor{{ pascalCasePlural name }}UseCase';
+import { PaginationOffset{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/pagination-offset-{{ kebabCasePlural name }}/PaginationOffset{{ pascalCasePlural name }}UseCase';
+
+import { {{ pascalCase name }}Presenter } from '@infrastructure/http/presenters/{{ pascalCase name }}Presenter';
+import { {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/dtos/{{ kebabCase name }}/{{ pascalCase name }}ResponseDTO';
+import {
+  Create{{ pascalCase name }}Input,
+  Update{{ pascalCase name }}Input,
+  Delete{{ pascalCase name }}Input,
+} from '@infrastructure/http/graphql/inputs/{{kebabCase name}}.input';
+import {
+  {{ pascalCase name }}Model,
+  {{ pascalCasePlural name }}CursorConnection,
+  {{ pascalCasePlural name }}OffsetConnection,
+} from '@infrastructure/http/graphql/models/{{kebabCase name}}.model';
+import {
+  {{ pascalCasePlural name }}Args,
+  {{ pascalCase name }}FirstArgs,
+  {{ pascalCase name }}UniqueArgs,
+  {{ pascalCasePlural name }}CountArgs,
+  Pagination{{ pascalCasePlural name }}CursorArgs,
+  Pagination{{ pascalCasePlural name }}OffsetArgs,
+} from '@infrastructure/http/graphql/args/{{kebabCase name}}.args';
+
+import { ADMIN_ROLES } from '@infrastructure/auth/auth';
+
+@Roles(ADMIN_ROLES)
+@Resolver(() => {{ pascalCase name }}Model)
+export class {{ pascalCase name }}Resolver {
+  constructor(
+    private readonly count{{ pascalCasePlural name }}UseCase: Count{{ pascalCasePlural name }}UseCase,
+    private readonly update{{ pascalCase name }}UseCase: Update{{ pascalCase name }}UseCase,
+    private readonly create{{ pascalCase name }}UseCase: Create{{ pascalCase name }}UseCase,
+    private readonly delete{{ pascalCase name }}UseCase: Delete{{ pascalCase name }}UseCase,
+    private readonly findAll{{ pascalCasePlural name }}UseCase: FindAll{{ pascalCasePlural name }}UseCase,
+{{#if (some fields "name" "active")}}
+    private readonly activate{{ pascalCase name }}UseCase: Activate{{ pascalCase name }}UseCase,
+{{/if}}
+    private readonly findFirst{{ pascalCase name }}UseCase: FindFirst{{ pascalCase name }}UseCase,
+    private readonly findUnique{{ pascalCase name }}UseCase: FindUnique{{ pascalCase name }}UseCase,
+{{#if (some fields "name" "active")}}
+    private readonly deactivate{{ pascalCase name }}UseCase: Deactivate{{ pascalCase name }}UseCase,
+{{/if}}
+    private readonly createMany{{ pascalCasePlural name }}UseCase: CreateMany{{ pascalCasePlural name }}UseCase,
+    private readonly updateMany{{ pascalCasePlural name }}UseCase: UpdateMany{{ pascalCasePlural name }}UseCase,
+    private readonly deleteMany{{ pascalCasePlural name }}UseCase: DeleteMany{{ pascalCasePlural name }}UseCase,
+    private readonly paginationCursor{{ pascalCasePlural name }}UseCase: PaginationCursor{{ pascalCasePlural name }}UseCase,
+    private readonly paginationOffset{{ pascalCasePlural name }}UseCase: PaginationOffset{{ pascalCasePlural name }}UseCase,
+  ) {}
+
+  @Query(() => Number)
+  @UseGuards(AuthGuard)
+  async {{ camelCasePlural name }}Count(@Args() args: {{ pascalCasePlural name }}CountArgs): Promise<number> {
+    return this.count{{ pascalCasePlural name }}UseCase.execute({ where: args.where });
+  }
+
+  @Query(() => {{ pascalCase name }}Model)
+  @UseGuards(AuthGuard)
+  async {{ camelCase name }}First(@Args() args: {{ pascalCase name }}FirstArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+    const {{ camelCase name }} = await this.findFirst{{ pascalCase name }}UseCase.execute({ where: args.where });
+
+    return {{ pascalCase name }}Presenter.toHTTP({{ camelCase name }});
+  }
+
+  @Query(() => {{ pascalCase name }}Model)
+  @UseGuards(AuthGuard)
+  async {{ camelCase name }}(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+    const {{ camelCase name }} = await this.findUnique{{ pascalCase name }}UseCase.execute({
+      where: args.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
+    });
+
+    return {{ pascalCase name }}Presenter.toHTTP({{ camelCase name }});
+  }
+
+  @Query(() => [{{ pascalCase name }}Model])
+  @UseGuards(AuthGuard)
+  async {{ camelCasePlural name }}(@Args() args: {{ pascalCasePlural name }}Args): Promise<{{ pascalCase name }}ResponseDTO[]> {
+    const {{ camelCasePlural name }} = await this.findAll{{ pascalCasePlural name }}UseCase.execute(args);
+
+    return {{ camelCasePlural name }}.map({{ pascalCase name }}Presenter.toHTTP);
+  }
+
+  @Query(() => {{ pascalCasePlural name }}OffsetConnection)
+  @UseGuards(AuthGuard)
+  async {{ camelCasePlural name }}PaginationOffset(
+    @Args() args: Pagination{{ pascalCasePlural name }}OffsetArgs,
+  ): Promise<OffsetPagination<{{ pascalCase name }}ResponseDTO>> {
+    const pagination = await this.paginationOffset{{ pascalCasePlural name }}UseCase.execute(args);
+
+    return {
+      ...pagination,
+      nodes: pagination.nodes.map({{ pascalCase name }}Presenter.toHTTP),
+    };
+  }
+
+  @Query(() => {{ pascalCasePlural name }}CursorConnection)
+  @UseGuards(AuthGuard)
+  async {{ camelCasePlural name }}PaginationCursor(
+    @Args() args: Pagination{{ pascalCasePlural name }}CursorArgs,
+  ): Promise<RelayPagination<{{ pascalCase name }}ResponseDTO>> {
+    const pagination = await this.paginationCursor{{ pascalCasePlural name }}UseCase.execute(args);
+
+    return {
+      ...pagination,
+      nodes: pagination.edges.map(edge => {{ pascalCase name }}Presenter.toHTTP(edge.node)),
+      edges: pagination.edges.map(edge => ({
+        ...edge,
+        node: {{ pascalCase name }}Presenter.toHTTP(edge.node),
+      })),
+    };
+  }
+
+  @Mutation(() => {{ pascalCase name }}Model)
+  async create{{ pascalCase name }}(
+    @Args('{{ camelCase name }}') {{ camelCase name }}: Create{{ pascalCase name }}Input,
+  ): Promise<{{ pascalCase name }}ResponseDTO> {
+    const new{{ pascalCase name }} = await this.create{{ pascalCase name }}UseCase.execute({{ camelCase name }});
+
+    return {{ pascalCase name }}Presenter.toHTTP(new{{ pascalCase name }});
+  }
+
+  @Mutation(() => [{{ pascalCase name }}Model])
+  async createMany{{ pascalCasePlural name }}(
+    @Args('{{ camelCasePlural name }}', { type: () => [Create{{ pascalCase name }}Input] }) {{ camelCasePlural name }}: Create{{ pascalCase name }}Input[],
+  ): Promise<{{ pascalCase name }}ResponseDTO[]> {
+    const result = await this.createMany{{ pascalCasePlural name }}UseCase.execute({{ camelCasePlural name }});
+
+    return result.map({{ pascalCase name }}Presenter.toHTTP);
+  }
+
+  @Mutation(() => {{ pascalCase name }}Model)
+  @UseGuards(AuthGuard)
+  async update{{ pascalCase name }}(
+    @Args('{{ camelCase name }}') {{ camelCase name }}: Update{{ pascalCase name }}Input,
+  ): Promise<{{ pascalCase name }}ResponseDTO> {
+    const updated = await this.update{{ pascalCase name }}UseCase.execute({
+      data: {{ camelCase name }}.data,
+      where: {{ camelCase name }}.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
+    });
+
+    return {{ pascalCase name }}Presenter.toHTTP(updated);
+  }
+
+  @Mutation(() => [{{ pascalCase name }}Model])
+  @UseGuards(AuthGuard)
+  async updateMany{{ pascalCasePlural name }}(
+    @Args('{{ camelCasePlural name }}', { type: () => [Update{{ pascalCase name }}Input] }) {{ camelCasePlural name }}: Update{{ pascalCase name }}Input[],
+  ): Promise<{{ pascalCase name }}ResponseDTO[]> {
+    const payload = {{ camelCasePlural name }}.map(({ data, where }) => ({
+      data,
+      where{{#if (hasMoreUniques fields)}}: where as Where{{ pascalCase name }}Unique{{/if}},
+    }));
+
+    const result = await this.updateMany{{ pascalCasePlural name }}UseCase.execute(payload);
+
+    return result.map({{ pascalCase name }}Presenter.toHTTP);
+  }
+
+  @Mutation(() => {{ pascalCase name }}Model)
+  @UseGuards(AuthGuard)
+  async delete{{ pascalCase name }}(
+    @Args('{{ camelCase name }}') {{ camelCase name }}: Delete{{ pascalCase name }}Input,
+  ): Promise<{{ pascalCase name }}ResponseDTO> {
+    const result = await this.delete{{ pascalCase name }}UseCase.execute({
+      where: {{ camelCase name }}.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
+    });
+
+    return {{ pascalCase name }}Presenter.toHTTP(result);
+  }
+
+  @Mutation(() => [{{ pascalCase name }}Model])
+  @UseGuards(AuthGuard)
+  async deleteMany{{ pascalCasePlural name }}(
+    @Args('{{ camelCasePlural name }}', { type: () => [Delete{{ pascalCase name }}Input] }) {{ camelCasePlural name }}: Delete{{ pascalCase name }}Input[],
+  ): Promise<{{ pascalCase name }}ResponseDTO[]> {
+    const payload = {{ camelCasePlural name }}.map(({ where }) => ({
+      where{{#if (hasMoreUniques fields)}}: where as Where{{ pascalCase name }}Unique{{/if}},
+    }));
+
+    const result = await this.deleteMany{{ pascalCasePlural name }}UseCase.execute(payload);
+
+    return result.map({{ pascalCase name }}Presenter.toHTTP);
+  }
+
+{{#if (some fields "name" "active")}}
+  @Mutation(() => {{ pascalCase name }}Model)
+  @UseGuards(AuthGuard)
+  async activate{{ pascalCase name }}(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+    const {{ camelCase name }} = await this.activate{{ pascalCase name }}UseCase.execute({
+      where: args.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
+    });
+
+    return {{ pascalCase name }}Presenter.toHTTP({{ camelCase name }});
+  }
+{{/if}}
+
+{{#if (some fields "name" "active")}}
+  @Mutation(() => {{ pascalCase name }}Model)
+  @UseGuards(AuthGuard)
+  async deactivate{{ pascalCase name }}(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+    const {{ camelCase name }} = await this.deactivate{{ pascalCase name }}UseCase.execute({
+      where: args.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
+    });
+
+    return {{ pascalCase name }}Presenter.toHTTP({{ camelCase name }});
+  }
+{{/if}}
+}

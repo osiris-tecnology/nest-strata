@@ -1,0 +1,31 @@
+import { InMemory{{ pascalCase name }}Repository } from '@test/repositories/InMemory{{ pascalCase name }}Repository';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+
+import { FindUnique{{ pascalCase name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/find-unique-{{ kebabCase name }}/FindUnique{{ pascalCase name }}UseCase';
+
+describe('Find Unique {{ pascalCase name }}', () => {
+  it('should be able to find a unique {{ pascalCase name }} with use case', async () => {
+    const {{ camelCase name }}Repository = new InMemory{{ pascalCase name }}Repository();
+
+    const {{ camelCase name }} = new {{ pascalCase name }}({
+      {{#each fields}}
+        {{#unless (or this.hasDefault (eq this.name "created_at") (eq this.name "updated_at"))}}
+          {{#unless this.isOptional}}
+            {{snakeCase this.name}}: {{#if (eq this.type "string")}}'valid-{{snakeCase this.name}}'{{else if (eq this.type "number")}}123{{else if (eq this.type "boolean")}}true{{else if (eq this.type "Date")}}new Date(){{else}}'valid'{{/if}},
+          {{/unless}}
+        {{/unless}}
+      {{/each}}
+    });
+
+    await {{ camelCase name }}Repository.create({{ camelCase name }});
+
+    const findUnique{{ pascalCase name }}UseCase = new FindUnique{{ pascalCase name }}UseCase({{ camelCase name }}Repository);
+
+    const found{{ pascalCase name }} = await findUnique{{ pascalCase name }}UseCase.execute({
+      where: { id: {{ camelCase name }}.id },
+    });
+
+    expect(found{{ pascalCase name }}).toEqual({{ camelCase name }});
+  });
+});

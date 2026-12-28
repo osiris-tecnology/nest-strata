@@ -1,0 +1,15 @@
+import { Injectable } from '@nestjs/common';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { {{ pascalCase name }}Repository, type Update{{ pascalCase name }} } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+
+@Injectable()
+export class UpdateMany{{ pascalCasePlural name }}UseCase {
+  constructor(private readonly {{ camelCase name }}Repository: {{ pascalCase name }}Repository) {}
+
+  async execute(request: Update{{ pascalCase name }}[]): Promise<{{ pascalCase name }}[]> {
+    const update{{ pascalCasePlural name }} = await this.{{ camelCase name }}Repository.updateMany(request);
+
+    return update{{ pascalCasePlural name }};
+  }
+}

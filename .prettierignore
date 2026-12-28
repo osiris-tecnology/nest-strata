@@ -1,0 +1,11 @@
+bun.lock
+node_modules
+
+# termcn registry code: copied verbatim and refreshed by `shadcn add`
+src/components/ui
+src/hooks
+src/lib/terminal-*.ts
+src/lib/terminal-themes
+
+# Handlebars templates render TypeScript; the generated output is linted instead
+templates

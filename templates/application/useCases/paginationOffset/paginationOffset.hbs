@@ -1,0 +1,23 @@
+import { Injectable } from '@nestjs/common';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { {{ pascalCase name }}Repository, type PaginationOffset{{ pascalCasePlural name }} } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+import { OffsetPagination } from '@domain/shared/pagination/OffsetPagination';
+
+@Injectable()
+export class PaginationOffset{{ pascalCasePlural name }}UseCase {
+  constructor(private readonly {{ camelCase name }}Repository: {{ pascalCase name }}Repository) {}
+
+  async execute(
+    request: PaginationOffset{{ pascalCasePlural name }},
+  ): Promise<OffsetPagination<{{ pascalCase name }}>> {
+    const {{ camelCasePlural name }} = await this.{{ camelCase name }}Repository.paginationOffset({
+      page: request.page,
+      limit: request.limit,
+      order: request.order,
+      where: request.where,
+    });
+
+    return {{ camelCasePlural name }};
+  }
+}

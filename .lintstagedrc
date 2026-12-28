@@ -1,0 +1,8 @@
+{
+  "package.json": "bun run sort:package",
+  "*.{ts,tsx,mjs}": [
+    "bash -c 'tsc --noEmit'",
+    "eslint --max-warnings=0 -f mo --no-warn-ignored"
+  ],
+  "*.{json,md,yml,yaml}": "prettier --write"
+}

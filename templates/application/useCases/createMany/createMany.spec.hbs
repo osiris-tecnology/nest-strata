@@ -1,0 +1,28 @@
+import { InMemory{{ pascalCase name }}Repository } from '@test/repositories/InMemory{{ pascalCase name }}Repository';
+
+import { CreateMany{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/create-many-{{ kebabCasePlural name }}/CreateMany{{ pascalCasePlural name }}UseCase';
+
+describe('Create {{ pascalCasePlural name }}', () => {
+  it('should be able to create {{ pascalCasePlural name }} with use case', async () => {
+    const {{ camelCase name }}Repository = new InMemory{{ pascalCase name }}Repository();
+
+    const createMany{{ pascalCasePlural name }}UseCase = new CreateMany{{ pascalCasePlural name }}UseCase(
+      {{ camelCase name }}Repository,
+    );
+
+    const {{ camelCasePlural name }} = await createMany{{ pascalCasePlural name }}UseCase.execute([
+      {
+        {{#each fields}}
+          {{#unless (or this.hasDefault (eq this.name "created_at") (eq this.name "updated_at"))}}
+            {{#unless this.isOptional}}
+              {{snakeCase this.name}}: {{#if (eq this.type "string")}}'valid-{{snakeCase this.name}}'{{else if (eq this.type "number")}}123{{else if (eq this.type "boolean")}}true{{else if (eq this.type "Date")}}new Date(){{else}}'valid'{{/if}},
+            {{/unless}}
+          {{/unless}}
+        {{/each}}
+      },
+    ]);
+
+    expect({{ camelCase name }}Repository.{{ camelCasePlural name }}).toHaveLength(1);
+    expect({{ camelCase name }}Repository.{{ camelCasePlural name }}[0]).toEqual({{ camelCasePlural name }}[0]);
+  });
+});

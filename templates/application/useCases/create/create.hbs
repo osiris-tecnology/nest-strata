@@ -1,0 +1,26 @@
+import { Injectable } from '@nestjs/common';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { type Complete } from '@domain/shared/helpers/Complete';
+import { {{ pascalCase name }}Repository } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+
+import { type Create{{ pascalCase name }}UseCaseRequestDTO } from '@application/dtos/{{ kebabCase name }}/Create{{ pascalCase name }}UseCaseDTO';
+
+@Injectable()
+export class Create{{ pascalCase name }}UseCase {
+  constructor(private {{ camelCase name }}Repository: {{ pascalCase name }}Repository) {}
+
+  async execute(request: Create{{ pascalCase name }}UseCaseRequestDTO): Promise<{{ pascalCase name }}> {
+    const create{{ pascalCase name }} = new {{ pascalCase name }}({
+      {{#each fields}}
+        {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+            {{snakeCase this.name}}: request.{{snakeCase this.name}},
+        {{/unless}}
+      {{/each}}
+    } satisfies Complete<Create{{ pascalCase name }}UseCaseRequestDTO>);
+
+    const {{ camelCase name }} = await this.{{ camelCase name }}Repository.create(create{{ pascalCase name }});
+
+    return {{ camelCase name }};
+  }
+}

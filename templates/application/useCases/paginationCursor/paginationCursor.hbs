@@ -1,0 +1,25 @@
+import { Injectable } from '@nestjs/common';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { {{ pascalCase name }}Repository, type PaginationCursor{{ pascalCasePlural name }} } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+import { RelayPagination } from '@domain/shared/pagination/RelayPagination';
+
+@Injectable()
+export class PaginationCursor{{ pascalCasePlural name }}UseCase {
+  constructor(private readonly {{ camelCase name }}Repository: {{ pascalCase name }}Repository) {}
+
+  async execute(
+    request: PaginationCursor{{ pascalCasePlural name }},
+  ): Promise<RelayPagination<{{ pascalCase name }}>> {
+    const {{ camelCasePlural name }} = await this.{{ camelCase name }}Repository.paginationCursor({
+      last: request.last,
+      after: request.after,
+      first: request.first,
+      order: request.order,
+      where: request.where,
+      before: request.before,
+    });
+
+    return {{ camelCasePlural name }};
+  }
+}

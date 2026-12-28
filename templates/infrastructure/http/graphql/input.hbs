@@ -1,0 +1,110 @@
+import { Field, InputType, PartialType } from '@nestjs/graphql';
+
+import { Type } from 'class-transformer';
+import { GraphQLUUID, GraphQLDateTimeISO } from 'graphql-scalars';
+import { IsInt, IsUUID, Matches, IsEmail, MaxLength, IsOptional, ValidateNested } from 'class-validator';
+
+import { type Create{{ pascalCase name }}UseCaseRequestDTO } from '@application/dtos/{{ kebabCase name }}/Create{{ pascalCase name }}UseCaseDTO';
+
+import { TEXT_LIMITS, i18nMessage } from '@infrastructure/http/validation/messages';
+import { AtLeastOneField } from '@infrastructure/http/decorators/at-least-one-field.decorator';
+
+{{#each fields}}
+{{#if this.isEnum}}
+import { {{pascalCase this.type}} } from '@infrastructure/http/graphql/generated/prisma/{{kebabCase this.type}}.enum';
+{{/if}}
+{{/each}}
+
+
+@InputType()
+@AtLeastOneField<{{pascalCase name}}WhereUniqueInput>([{{#each fields}}{{#if isUnique}}'{{name}}', {{/if}}{{/each}}'id'])
+export class {{pascalCase name}}WhereUniqueInput {
+{{#if (hasMoreUniques fields)}}
+  @Field(() => GraphQLUUID, { nullable: true })
+  id?: string;
+
+  {{#each fields}}
+    {{#if isUnique}}
+  @Field(() => {{mapTypeToGraphQLClass type}}, { nullable: true })
+  {{name}}?: {{type}};
+
+    {{/if}}
+  {{/each}}
+{{else}}
+  {{!-- `id` is the only unique key, so GraphQL itself rejects a missing one. --}}
+  @Field(() => GraphQLUUID)
+  id: string;
+{{/if}}
+}
+
+@InputType()
+export class Create{{pascalCase name}}Input implements Create{{pascalCase name}}UseCaseRequestDTO {
+  {{#each fields}}
+    {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+      {{#if this.isEnum}}
+  @Field(() => {{pascalCase this.type}}, { nullable: true })
+  {{snakeCase this.name}}?: {{pascalCase this.type}};
+
+      {{else}}
+        {{#if (or this.isOptional this.hasDefault)}}
+  @Field(() => {{mapTypeToGraphQLClass this.type}}, { nullable: true })
+  @IsOptional()
+  {{#if this.isUuid}}
+  @IsUUID('all', i18nMessage('IS_UUID'))
+  {{else if this.isInt}}
+  @IsInt(i18nMessage('IS_INT'))
+  {{else if (eq this.type "string")}}
+    {{#if (includes this.name "email")}}
+  @IsEmail({}, i18nMessage('IS_EMAIL'))
+    {{else if this.required}}
+  @Matches(/\S/, i18nMessage('IS_NOT_EMPTY'))
+    {{/if}}
+  @MaxLength(TEXT_LIMITS.short, i18nMessage('MAX_LENGTH'))
+  {{/if}}
+  {{snakeCase this.name}}?: {{this.type}};
+
+        {{else}}
+  @Field(() => {{mapTypeToGraphQLClass this.type}})
+  {{#if this.isUuid}}
+  @IsUUID('all', i18nMessage('IS_UUID'))
+  {{else if this.isInt}}
+  @IsInt(i18nMessage('IS_INT'))
+  {{else if (eq this.type "string")}}
+    {{#if (includes this.name "email")}}
+  @IsEmail({}, i18nMessage('IS_EMAIL'))
+    {{else if this.required}}
+  @Matches(/\S/, i18nMessage('IS_NOT_EMPTY'))
+    {{/if}}
+  @MaxLength(TEXT_LIMITS.short, i18nMessage('MAX_LENGTH'))
+  {{/if}}
+  {{snakeCase this.name}}: {{this.type}};
+
+        {{/if}}
+      {{/if}}
+    {{/unless}}
+  {{/each}}
+}
+
+@InputType()
+class UpdateData{{ pascalCase name }}Input extends PartialType(Create{{ pascalCase name }}Input) {}
+
+@InputType()
+export class Update{{ pascalCase name }}Input {
+  @Field(() => UpdateData{{ pascalCase name }}Input)
+  @ValidateNested()
+  @Type(() => UpdateData{{ pascalCase name }}Input)
+  data: UpdateData{{ pascalCase name }}Input;
+
+  @Field(() => {{ pascalCase name }}WhereUniqueInput)
+  @ValidateNested()
+  @Type(() => {{ pascalCase name }}WhereUniqueInput)
+  where: {{ pascalCase name }}WhereUniqueInput;
+}
+
+@InputType()
+export class Delete{{ pascalCase name }}Input {
+  @Field(() => {{ pascalCase name }}WhereUniqueInput)
+  @ValidateNested()
+  @Type(() => {{ pascalCase name }}WhereUniqueInput)
+  where: {{ pascalCase name }}WhereUniqueInput;
+}

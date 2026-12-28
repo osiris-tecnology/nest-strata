@@ -1,0 +1,22 @@
+import { Injectable } from '@nestjs/common';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { {{ pascalCase name }}Repository, type FindUnique{{ pascalCase name }} } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+
+@Injectable()
+export class FindUnique{{ pascalCase name }}UseCase {
+  constructor(private readonly {{ camelCase name }}Repository: {{ pascalCase name }}Repository) {}
+
+  execute(
+    request: FindUnique{{ pascalCase name }} & { returnError: false },
+  ): Promise<null | {{ pascalCase name }}>;
+  execute(request: FindUnique{{ pascalCase name }}): Promise<{{ pascalCase name }}>;
+  async execute(request: FindUnique{{ pascalCase name }}): Promise<null | {{ pascalCase name }}> {
+    const {{ camelCase name }} = await this.{{ camelCase name }}Repository.findUnique({
+      where: request.where,
+      returnError: request.returnError,
+    });
+
+    return {{ camelCase name }};
+  }
+}

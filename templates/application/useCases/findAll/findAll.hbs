@@ -1,0 +1,19 @@
+import { Injectable } from '@nestjs/common';
+
+import { {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { {{ pascalCase name }}Repository, type FindAll{{ pascalCasePlural name }} } from '@domain/ports/repositories/{{ pascalCase name }}Repository';
+
+@Injectable()
+export class FindAll{{ pascalCasePlural name }}UseCase {
+  constructor(private readonly {{ camelCase name }}Repository: {{ pascalCase name }}Repository) {}
+
+  async execute(request: FindAll{{ pascalCasePlural name }}): Promise<{{ pascalCase name }}[]> {
+    const {{ camelCasePlural name }} = await this.{{ camelCase name }}Repository.findAll({
+      limit: request.limit,
+      order: request.order,
+      where: request.where,
+    });
+
+    return {{ camelCasePlural name }};
+  }
+}

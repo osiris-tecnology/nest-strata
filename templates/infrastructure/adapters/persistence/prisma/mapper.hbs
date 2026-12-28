@@ -1,0 +1,29 @@
+import { {{pascalCase name}} } from '@domain/entities/{{ kebabCase name }}/{{pascalCase name}}';
+
+import { type Complete } from '@domain/shared/helpers/Complete';
+
+import { type RowProps } from '@infrastructure/adapters/persistence/prisma/client/database';
+
+export class Prisma{{pascalCase name}}Mapper {
+  static toPrisma({{camelCase name}}: {{pascalCase name}}): RowProps<'{{pascalCase name}}'> {
+    return {
+      id: {{camelCase name}}.id,
+      {{#each fields}}
+      {{snakeCase this.name}}: {{camelCase ../name}}.{{camelCase this.name}}{{#if this.isOptional}} ?? null{{/if}},
+      {{/each}}
+    };
+  }
+
+  static toDomain(raw: RowProps<'{{pascalCase name}}'>): {{pascalCase name}} {
+    const {{camelCase name}} = new {{pascalCase name}}(
+      {
+        {{#each fields}}
+        {{snakeCase this.name}}: raw.{{snakeCase this.name}}{{#if this.isOptional}} ?? undefined{{/if}},
+        {{/each}}
+      } satisfies Complete<ConstructorParameters<typeof {{pascalCase name}}>[0]>,
+      raw.id,
+    );
+
+    return {{camelCase name}};
+  }
+}

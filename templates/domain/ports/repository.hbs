@@ -1,0 +1,152 @@
+import { type {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
+import { type RelayPagination } from '@domain/shared/pagination/RelayPagination';
+import { type OffsetPagination } from '@domain/shared/pagination/OffsetPagination';
+import { WhereFilter } from '@domain/shared/filters/WhereFilter';
+{{#if (some fields "isEnum")}}import { type EnumFilter } from '@domain/shared/filters/EnumFilter';{{/if}}
+
+{{#each fields}}
+{{#if this.isEnum}}
+import { type {{pascalCase this.type}}Props } from '@domain/entities/{{ kebabCase ../name }}/{{pascalCase ../name}}';
+{{/if}}
+{{/each}}
+
+{{#if (some fields "type" "boolean")}}import { type BoolFilter } from '@domain/shared/filters/BoolFilter';{{/if}}
+{{#if (some fields "type" "string")}}import { type StringFilter } from '@domain/shared/filters/StringFilter';{{/if}}
+{{#if (some fields "type" "number")}}import { type IntNullableFilter } from '@domain/shared/filters/IntNullableFilter';{{/if}}
+{{#if (some fields "type" "Date")}}import { type DateTimeFilter } from '@domain/shared/filters/DateTimeFilter';{{/if}}
+{{#if (some fields "isOptional")}}import { type SortOrderInput } from '@domain/shared/filters/SortOrderInput';{{/if}}
+import { type RequireAtLeastOne } from '@domain/shared/helpers/RequireAtLeastOne';
+
+export type Where{{pascalCase name}}Unique = RequireAtLeastOne<
+  {
+    id?: string;
+    {{#each fields}}
+    {{#if isUnique}}
+    {{name}}?: {{type}};
+    {{/if}}
+    {{/each}}
+  },
+  {{#if (hasMoreUniques fields)}}
+    'id' | {{{uniqueUnion fields}}}
+  {{else}}
+    'id'
+  {{/if}}
+>;
+
+export abstract class Where{{pascalCase name}} extends WhereFilter {
+  id?: StringFilter;
+  {{#each fields}}
+  {{#unless isHideField}}
+    {{#if (eq type "string")}}
+  {{name}}?: StringFilter;
+    {{/if}}
+    {{#if (eq type "boolean")}}
+  {{name}}?: BoolFilter;
+    {{/if}}
+    {{#if (eq type "Date")}}
+  {{name}}?: DateTimeFilter;
+    {{/if}}
+    {{#if isEnum}}
+  {{name}}?: EnumFilter<{{pascalCase this.type}}Props>;
+    {{/if}}
+    {{#if (eq type "number")}}
+  {{name}}?: IntNullableFilter;
+    {{/if}}
+  {{/unless}}
+  {{/each}}
+}
+
+export abstract class OrderBy{{pascalCase name}} {
+  id?: 'asc' | 'desc';
+  {{#each fields}}
+  {{#unless isHideField}}
+  {{name}}?: {{#if isOptional}}SortOrderInput{{else}}'asc' | 'desc'{{/if}};
+  {{/unless}}
+  {{/each}}
+}
+
+export abstract class PaginationCursor{{pascalCasePlural name}} {
+  last?: number;
+  after?: string;
+  first?: number;
+  before?: string;
+  where?: Where{{pascalCase name}};
+  order?: OrderBy{{pascalCase name}};
+}
+
+export abstract class PaginationOffset{{pascalCasePlural name}} {
+  page?: number;
+  limit?: number;
+  where?: Where{{pascalCase name}};
+  order?: OrderBy{{pascalCase name}};
+}
+
+export abstract class FindAll{{pascalCasePlural name}} {
+  limit?: number;
+  where?: Where{{pascalCase name}};
+  order?: OrderBy{{pascalCase name}};
+}
+
+export abstract class FindUnique{{pascalCase name}} {
+  returnError?: boolean;
+  where: Where{{pascalCase name}}Unique;
+}
+
+export abstract class FindFirst{{pascalCase name}} {
+  where?: Where{{pascalCase name}};
+  returnError?: boolean;
+}
+
+export abstract class Count{{pascalCasePlural name}} {
+  where?: Where{{pascalCase name}};
+}
+
+{{#if (some fields "name" "active")}}
+export abstract class Activate{{pascalCase name}} {
+  where: Where{{pascalCase name}}Unique;
+}
+
+export abstract class Deactivate{{pascalCase name}} {
+  where: Where{{pascalCase name}}Unique;
+}
+{{/if}}
+
+export abstract class Delete{{pascalCase name}} {
+  where: Where{{pascalCase name}}Unique;
+}
+
+export abstract class Update{{pascalCase name}} {
+  where: Where{{pascalCase name}}Unique;
+  data: {
+    {{#each fields}}
+      {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+        {{this.name}}?: {{#if this.isEnum}}{{pascalCase this.type}}Props{{else}}{{this.type}}{{/if}};
+      {{/unless}}
+    {{/each}}
+  };
+}
+
+export abstract class {{ pascalCase name }}Repository {
+  abstract create({{ camelCase name }}: {{ pascalCase name }}): Promise<{{ pascalCase name }}>;
+  abstract createMany(users: {{ pascalCase name }}[]): Promise<{{ pascalCase name }}[]>;
+  abstract delete(parameters: Delete{{ pascalCase name }}): Promise<{{ pascalCase name }}>;
+  abstract update(parameters: Update{{ pascalCase name }}): Promise<{{ pascalCase name }}>;
+  abstract count(parameters: Count{{ pascalCasePlural name }}): Promise<number>;
+{{#if (some fields "name" "active")}}
+  abstract activate(parameters: Activate{{ pascalCase name }}): Promise<{{ pascalCase name }}>;
+{{/if}}
+  abstract findAll(parameters: FindAll{{ pascalCasePlural name }}): Promise<{{ pascalCase name }}[]>;
+  abstract findFirst(parameters: FindFirst{{ pascalCase name }}): Promise<null | {{ pascalCase name }}>;
+{{#if (some fields "name" "active")}}
+  abstract deactivate(parameters: Deactivate{{ pascalCase name }}): Promise<{{ pascalCase name }}>;
+{{/if}}
+  abstract findUnique(parameters: FindUnique{{ pascalCase name }}): Promise<null | {{ pascalCase name }}>;
+  abstract updateMany(parameters: Update{{ pascalCase name }}[]): Promise<{{ pascalCase name }}[]>;
+  abstract deleteMany(parameters: Delete{{ pascalCase name }}[]): Promise<{{ pascalCase name }}[]>;
+  abstract paginationCursor(
+    parameters: PaginationCursor{{ pascalCasePlural name }},
+  ): Promise<RelayPagination<{{ pascalCase name }}>>;
+  abstract paginationOffset(
+    parameters: PaginationOffset{{ pascalCasePlural name }},
+  ): Promise<OffsetPagination<{{ pascalCase name }}>>;
+}

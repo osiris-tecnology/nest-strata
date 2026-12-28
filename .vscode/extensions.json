@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "usernamehw.errorlens",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "andrejunges.handlebars",
+    "mylesmurphy.prettify-ts",
+    "yoavbls.pretty-ts-errors",
+    "EditorConfig.EditorConfig",
+    "oven.bun-vscode"
+  ]
+}
