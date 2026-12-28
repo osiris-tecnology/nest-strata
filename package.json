@@ -6,6 +6,7 @@
     "type": "git",
     "url": "git+https://github.com/osiris-tecnology/nest-strata.git"
   },
+  "license": "MIT",
   "type": "module",
   "bin": {
     "nest-strata": "./dist/index.js"
