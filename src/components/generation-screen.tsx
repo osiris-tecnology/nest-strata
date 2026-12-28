@@ -1,6 +1,6 @@
 import { useRef, useMemo, useState, useEffect } from 'react';
 
-import { Box, Text } from 'ink';
+import { Box, Text, useStdin } from 'ink';
 
 import { Help } from '@/components/ui/help';
 import { Badge } from '@/components/ui/badge';
@@ -81,6 +81,7 @@ export const GenerationScreen = ({
   onComplete,
 }: GenerationScreenProps) => {
   const theme = useTheme();
+  const canUseKeyboard = Boolean(useStdin().isRawModeSupported);
   const generator = useMemo(() => createGenerator(repoRoot), [repoRoot]);
   const [phase, setPhase] = useState<Phase>('schema');
   const [results, setResults] = useState<Tracked[]>([]);
@@ -112,7 +113,22 @@ export const GenerationScreen = ({
       }
     };
 
+    const complete = () => {
+      if (!completedRef.current) {
+        completedRef.current = true;
+        onComplete();
+      }
+    };
+
+    const fail = (error_: unknown) => {
+      process.exitCode = 1;
+      setError(error_ instanceof Error ? error_.message : String(error_));
+      setPhase('failed');
+      complete();
+    };
+
     const mark = (id: string, status: StepStatus) => {
+      if (status === 'error') process.exitCode = 1;
       if (!isCancelled) setSteps(previous => ({ ...previous, [id]: status }));
     };
 
@@ -136,8 +152,7 @@ export const GenerationScreen = ({
         return { job, files, ctx: context };
       });
     } catch (error_) {
-      setError(error_ instanceof Error ? error_.message : String(error_));
-      setPhase('failed');
+      fail(error_);
 
       return;
     }
@@ -168,6 +183,7 @@ export const GenerationScreen = ({
       if (!job.fields) return;
       const result = generator.writeModelFields(job.name, job.fields, dryRun);
       if (result.changed) hasSchemaChanged = true;
+      if (!result.ok) process.exitCode = 1;
       addLog(result.ok ? 'info' : 'error', `${job.name}: ${result.message}`);
     });
 
@@ -241,11 +257,7 @@ export const GenerationScreen = ({
       if (isCancelled) return;
       setElapsed(Date.now() - startedAt);
       setPhase('done');
-
-      if (!completedRef.current) {
-        completedRef.current = true;
-        onComplete();
-      }
+      complete();
     };
 
     const step = () => {
@@ -256,15 +268,17 @@ export const GenerationScreen = ({
         const { ctx, file, model, overwrite: canOverwrite } = flatFiles[index];
         const result = generator.writeGenFile(file, ctx, canOverwrite, dryRun);
         accumulator.push({ ...result, model });
-        if (result.error) addLog('error', `${result.relPath}: ${result.error}`);
+
+        if (result.status === 'error') {
+          process.exitCode = 1;
+          addLog('error', `${result.relPath}: ${result.error}`);
+        }
+
         index += 1;
         setResults([...accumulator]);
         timer = setTimeout(step, 25);
       } else {
-        finish().catch((error_: unknown) => {
-          setError(error_ instanceof Error ? error_.message : String(error_));
-          setPhase('failed');
-        });
+        finish().catch(fail);
       }
     };
 
@@ -295,6 +309,7 @@ export const GenerationScreen = ({
   };
 
   const isDone = phase === 'done';
+  const hasIssues = counts.error > 0 || Object.values(steps).includes('error');
 
   const progress: MultiProgressItem[] = [
     {
@@ -383,9 +398,9 @@ export const GenerationScreen = ({
     <Box gap={1} flexDirection="column">
       <Box gap={2}>
         {isDone ? (
-          <StatusMessage variant={counts.error > 0 ? 'warning' : 'success'}>
-            {counts.error > 0 ? 'Completed with issues' : 'Generation complete'}{' '}
-            for <Text bold>{modelNames}</Text>
+          <StatusMessage variant={hasIssues ? 'warning' : 'success'}>
+            {hasIssues ? 'Completed with issues' : 'Generation complete'} for{' '}
+            <Text bold>{modelNames}</Text>
             {dryRun ? ' (dry-run)' : ''}
           </StatusMessage>
         ) : (
@@ -421,6 +436,11 @@ export const GenerationScreen = ({
         <Text bold>{`Files (${results.length})`}</Text>
         {results.length > 0 && (
           <VirtualList
+            height={
+              canUseKeyboard
+                ? Math.min(RESULTS_HEIGHT, results.length)
+                : results.length
+            }
             renderItem={result => (
               <Box gap={1}>
                 <StatusMessage variant={STATUS_VARIANT[result.status]}>
@@ -432,9 +452,8 @@ export const GenerationScreen = ({
               </Box>
             )}
             items={results}
-            isActive={isDone}
             key={isDone ? 'done' : 'live'}
-            height={Math.min(RESULTS_HEIGHT, results.length)}
+            isActive={isDone && canUseKeyboard}
             getItemKey={(result, index) => `${result.relPath}-${index}`}
             getItemLabel={result => `${result.status} ${result.relPath}`}
           />
@@ -455,7 +474,7 @@ export const GenerationScreen = ({
         <Box gap={1} flexDirection="column">
           <InfoBox
             borderColor={
-              counts.error > 0 ? theme.colors.warning : theme.colors.success
+              hasIssues ? theme.colors.warning : theme.colors.success
             }
           >
             <InfoBox.Header

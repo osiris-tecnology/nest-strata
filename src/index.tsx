@@ -26,11 +26,18 @@ if (CLI.help) {
   );
   unmount();
 } else {
-  render(
+  const { waitUntilExit } = render(
     <ThemeProvider theme={THEMES[themeName]}>
-      <ErrorBoundary title="nest-strata crashed">
+      <ErrorBoundary
+        onError={() => {
+          process.exitCode = 1;
+        }}
+        title="nest-strata crashed"
+      >
         <App />
       </ErrorBoundary>
     </ThemeProvider>,
   );
+
+  await waitUntilExit();
 }
