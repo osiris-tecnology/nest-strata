@@ -1,5 +1,15 @@
 # Changelog
 
+# [1.0.1](https://github.com/osiris-tecnology/nest-strata/compare/v1.0.0...v1.0.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+- Add mit license ([fbb4528](https://github.com/osiris-tecnology/nest-strata/commit/fbb4528))
+
+### 📚 Documentation
+
+- Rewrite readme ([2192284](https://github.com/osiris-tecnology/nest-strata/commit/2192284))
+
 # 1.0.0 (2026-12-28)
 
 ### ✨ Features
