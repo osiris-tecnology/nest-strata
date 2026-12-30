@@ -121,7 +121,7 @@ bun run dev
 bun run check
 ```
 
-`bun run check` runs the type check, lint, dead code and format checks.
+`bun run check` runs the type check, lint, dead code and format checks, and the tests.
 
 ## 📦 Releases
 
