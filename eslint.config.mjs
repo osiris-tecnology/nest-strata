@@ -82,6 +82,8 @@ const config = [
     files: ['**/*.{js,mjs,ts,tsx}'],
 
     settings: {
+      'import/core-modules': ['bun:test'],
+
       'react': {
         version: 'detect',
       },
