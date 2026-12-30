@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "build": "bun build src/index.tsx --target=bun --outdir dist --packages=external",
-    "check": "bun run typecheck && bun run lint && bun run deadcode && bun run format:check",
+    "check": "bun run typecheck && bun run lint && bun run deadcode && bun run format:check && bun run test",
     "cz": "cz",
     "deadcode": "knip",
     "dev": "bun run src/index.tsx",
@@ -29,6 +29,7 @@
     "prepare": "bun --bun husky",
     "sort:package": "sort-package-json",
     "start": "bun run src/index.tsx",
+    "test": "bun run build && bun test test",
     "typecheck": "bun check --no-script"
   },
   "dependencies": {

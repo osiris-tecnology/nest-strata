@@ -3,6 +3,6 @@
   "compilerOptions": {
     "allowJs": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "*.ts", "*.mjs"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "*.ts", "*.mjs"],
   "exclude": ["node_modules"]
 }
