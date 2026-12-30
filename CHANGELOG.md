@@ -1,5 +1,15 @@
 # Changelog
 
+# [2.0.0](https://github.com/osiris-tecnology/nest-strata/compare/v1.0.2...v2.0.0) (2026-12-30)
+
+### 🚨 Breaking Changes
+
+- The generated code needs NestJs-Boilerplate 2.0.0 or newer ([76d4ee3](https://github.com/osiris-tecnology/nest-strata/commit/76d4ee3))
+
+### ✨ Features
+
+- Generate contracts, a module per model and rest routes ([#1](https://github.com/osiris-tecnology/nest-strata/issues/1)) ([76d4ee3](https://github.com/osiris-tecnology/nest-strata/commit/76d4ee3))
+
 # [1.0.2](https://github.com/osiris-tecnology/nest-strata/compare/v1.0.1...v1.0.2) (2026-12-28)
 
 ### 🐛 Bug Fixes

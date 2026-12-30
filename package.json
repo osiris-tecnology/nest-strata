@@ -1,6 +1,6 @@
 {
   "name": "@osiris-labs/nest-strata",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "description": "Prisma → NestJS Clean Architecture scaffolder (domain, application, infrastructure, tests) with an Ink TUI built on termcn.",
   "repository": {
     "type": "git",
