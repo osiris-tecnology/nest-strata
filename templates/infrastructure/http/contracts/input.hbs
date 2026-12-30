@@ -1,0 +1,105 @@
+import { PartialType } from '@nestjs/swagger';
+
+{{#each fields}}
+{{#if this.isEnum}}
+import { type {{pascalCase this.type}}Props } from '@domain/entities/{{ kebabCase ../name }}/{{pascalCase ../name}}';
+{{/if}}
+{{/each}}
+
+import { type Create{{pascalCase name}}UseCaseRequestDTO } from '@application/dtos/{{kebabCase name}}/Create{{pascalCase name}}UseCaseDTO';
+
+{{#if (some fields "type" "string")}}
+import { TEXT_LIMITS } from '@infrastructure/http/validation/messages';
+{{/if}}
+{{#if (hasMoreUniques fields)}}
+import { AtLeastOneField } from '@infrastructure/http/decorators/at-least-one-field.decorator';
+{{/if}}
+import { Contract } from '@infrastructure/http/contracts/decorators/contract.decorator';
+import {
+  partialDocumentation,
+  type DocumentationProps,
+} from '@infrastructure/http/contracts/documentation/documentation';
+
+@Contract
+{{#if (hasMoreUniques fields)}}
+@AtLeastOneField<{{pascalCase name}}WhereUniqueDTO>([{{#each fields}}{{#if isUnique}}'{{name}}', {{/if}}{{/each}}'id'])
+{{/if}}
+export class {{pascalCase name}}WhereUniqueDTO {
+  static readonly documentation: DocumentationProps<{{pascalCase name}}WhereUniqueDTO> = {
+    id: {
+      type: 'uuid',
+      {{#if (hasMoreUniques fields)}}
+      optional: true,
+      {{/if}}
+      description: 'Id of the {{words name}}',
+      example: '0198b7f0-5f0e-7c3a-9d53-0f2b6f6f1c11',
+    },
+    {{#each fields}}
+    {{#if isUnique}}
+    {{name}}: {{{documentField this ../name "unique"}}},
+    {{/if}}
+    {{/each}}
+  };
+
+  id{{#if (hasMoreUniques fields)}}?{{/if}}: string;
+  {{#each fields}}
+  {{#if isUnique}}
+  {{name}}?: {{type}};
+  {{/if}}
+  {{/each}}
+}
+
+@Contract
+export class Create{{pascalCase name}}DTO implements Create{{pascalCase name}}UseCaseRequestDTO {
+  static readonly documentation: DocumentationProps<Create{{pascalCase name}}DTO> = {
+    {{#each fields}}
+    {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+    {{snakeCase name}}: {{{documentField this ../name "input"}}},
+    {{/unless}}
+    {{/each}}
+  };
+
+  {{#each fields}}
+  {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+  {{#if isEnum}}
+  {{snakeCase name}}?: {{pascalCase type}}Props;
+  {{else}}
+  {{snakeCase name}}{{#if (or isOptional hasDefault)}}?{{/if}}: {{type}};
+  {{/if}}
+  {{/unless}}
+  {{/each}}
+}
+
+export class UpdateData{{pascalCase name}}DTO extends PartialType(Create{{pascalCase name}}DTO) {
+  static readonly documentation: DocumentationProps<UpdateData{{pascalCase name}}DTO> =
+    partialDocumentation(Create{{pascalCase name}}DTO);
+}
+
+@Contract
+export class Update{{pascalCase name}}DTO {
+  static readonly documentation: DocumentationProps<Update{{pascalCase name}}DTO> = {
+    where: {
+      type: () => {{pascalCase name}}WhereUniqueDTO,
+      description: 'Which {{words name}} to update',
+    },
+    data: {
+      type: () => UpdateData{{pascalCase name}}DTO,
+      description: 'Fields to change; the others stay as they are',
+    },
+  };
+
+  data: UpdateData{{pascalCase name}}DTO;
+  where: {{pascalCase name}}WhereUniqueDTO;
+}
+
+@Contract
+export class Delete{{pascalCase name}}DTO {
+  static readonly documentation: DocumentationProps<Delete{{pascalCase name}}DTO> = {
+    where: {
+      type: () => {{pascalCase name}}WhereUniqueDTO,
+      description: 'Which {{words name}} to delete',
+    },
+  };
+
+  where: {{pascalCase name}}WhereUniqueDTO;
+}

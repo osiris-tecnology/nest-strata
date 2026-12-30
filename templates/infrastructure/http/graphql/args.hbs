@@ -1,113 +1,43 @@
-import { Field, ArgsType } from '@nestjs/graphql';
+import { ArgsType } from '@nestjs/graphql';
 
-import { Type } from 'class-transformer';
-import { Max, Min, IsInt, IsOptional, ValidateNested } from 'class-validator';
+import { {{pascalCase name}}WhereUniqueInput } from '@infrastructure/http/modules/{{kebabCase name}}/graphql/{{kebabCase name}}.input';
+import { ContractFields } from '@infrastructure/http/graphql/decorators/contract-fields.decorator';
+import { {{pascalCase name}}WhereInput } from '@infrastructure/http/graphql/generated/prisma/{{kebabCase name}}-where.input';
+import { {{pascalCase name}}OrderByWithRelationInput } from '@infrastructure/http/graphql/generated/prisma/{{kebabCase name}}-order-by-with-relation.input';
+import {
+  Count{{pascalCasePlural name}}DTO,
+  FindAll{{pascalCasePlural name}}DTO,
+  FindFirst{{pascalCase name}}DTO,
+  FindUnique{{pascalCase name}}DTO,
+  PaginationCursor{{pascalCasePlural name}}DTO,
+  PaginationOffset{{pascalCasePlural name}}DTO,
+} from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.query';
 
-import { i18nMessage, MAX_PAGE_SIZE } from '@infrastructure/http/validation/messages';
-import { {{ pascalCase name }}WhereUniqueInput } from '@infrastructure/http/graphql/inputs/{{kebabCase name}}.input';
-import { {{ pascalCase name }}WhereInput } from '@infrastructure/http/graphql/generated/prisma/{{kebabCase name}}-where.input';
-import { {{ pascalCase name }}OrderByWithRelationInput } from '@infrastructure/http/graphql/generated/prisma/{{kebabCase name}}-order-by-with-relation.input';
-
-@ArgsType()
-export class {{ pascalCasePlural name }}CountArgs {
-  @Field(() => {{ pascalCase name }}WhereInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}WhereInput)
-  @IsOptional()
-  where?: {{ pascalCase name }}WhereInput;
-}
-
-@ArgsType()
-export class {{ pascalCase name }}FirstArgs {
-  @Field(() => {{ pascalCase name }}WhereInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}WhereInput)
-  @IsOptional()
-  where?: {{ pascalCase name }}WhereInput;
-}
+const FILTERS = {
+  where: () => {{pascalCase name}}WhereInput,
+  order: () => {{pascalCase name}}OrderByWithRelationInput,
+};
 
 @ArgsType()
-export class {{ pascalCase name }}UniqueArgs {
-  @Field(() => {{ pascalCase name }}WhereUniqueInput)
-  @Type(() => {{ pascalCase name }}WhereUniqueInput)
-  @ValidateNested()
-  where: {{ pascalCase name }}WhereUniqueInput;
-}
+@ContractFields<Count{{pascalCasePlural name}}DTO>({ where: FILTERS.where })
+export class {{pascalCasePlural name}}CountArgs extends Count{{pascalCasePlural name}}DTO {}
 
 @ArgsType()
-export class {{ pascalCasePlural name }}Args {
-  @Field(() => {{ pascalCase name }}WhereInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}WhereInput)
-  @IsOptional()
-  where?: {{ pascalCase name }}WhereInput;
-
-  @Field(() => {{ pascalCase name }}OrderByWithRelationInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}OrderByWithRelationInput)
-  @IsOptional()
-  order?: {{ pascalCase name }}OrderByWithRelationInput;
-
-  @Field(() => Number, { defaultValue: MAX_PAGE_SIZE })
-  @IsInt(i18nMessage('IS_INT'))
-  @Min(1, i18nMessage('MIN'))
-  @Max(MAX_PAGE_SIZE, i18nMessage('MAX'))
-  limit: number;
-}
+@ContractFields<FindFirst{{pascalCase name}}DTO>({ where: FILTERS.where })
+export class {{pascalCase name}}FirstArgs extends FindFirst{{pascalCase name}}DTO {}
 
 @ArgsType()
-export class Pagination{{ pascalCasePlural name }}CursorArgs {
-  @Field(() => Number, { nullable: true })
-  @IsOptional()
-  @IsInt(i18nMessage('IS_INT'))
-  @Min(1, i18nMessage('MIN'))
-  @Max(MAX_PAGE_SIZE, i18nMessage('MAX'))
-  last?: number;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  after?: string;
-
-  @Field(() => Number, { nullable: true })
-  @IsOptional()
-  @IsInt(i18nMessage('IS_INT'))
-  @Min(1, i18nMessage('MIN'))
-  @Max(MAX_PAGE_SIZE, i18nMessage('MAX'))
-  first?: number;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  before?: string;
-
-  @Field(() => {{ pascalCase name }}WhereInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}WhereInput)
-  @IsOptional()
-  where?: {{ pascalCase name }}WhereInput;
-
-  @Field(() => {{ pascalCase name }}OrderByWithRelationInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}OrderByWithRelationInput)
-  @IsOptional()
-  order?: {{ pascalCase name }}OrderByWithRelationInput;
-}
+@ContractFields<FindUnique{{pascalCase name}}DTO>({ where: () => {{pascalCase name}}WhereUniqueInput })
+export class {{pascalCase name}}UniqueArgs extends FindUnique{{pascalCase name}}DTO {}
 
 @ArgsType()
-export class Pagination{{ pascalCasePlural name }}OffsetArgs {
-  @Field(() => Number, { nullable: true, defaultValue: 1 })
-  @IsOptional()
-  @IsInt(i18nMessage('IS_INT'))
-  @Min(1, i18nMessage('MIN'))
-  page?: number;
+@ContractFields<FindAll{{pascalCasePlural name}}DTO>(FILTERS)
+export class {{pascalCasePlural name}}Args extends FindAll{{pascalCasePlural name}}DTO {}
 
-  @Field(() => Number, { nullable: true, defaultValue: 10 })
-  @IsOptional()
-  @IsInt(i18nMessage('IS_INT'))
-  @Min(1, i18nMessage('MIN'))
-  @Max(MAX_PAGE_SIZE, i18nMessage('MAX'))
-  limit?: number;
+@ArgsType()
+@ContractFields<PaginationCursor{{pascalCasePlural name}}DTO>(FILTERS)
+export class Pagination{{pascalCasePlural name}}CursorArgs extends PaginationCursor{{pascalCasePlural name}}DTO {}
 
-  @Field(() => {{ pascalCase name }}WhereInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}WhereInput)
-  @IsOptional()
-  where?: {{ pascalCase name }}WhereInput;
-
-  @Field(() => {{ pascalCase name }}OrderByWithRelationInput, { nullable: true })
-  @Type(() => {{ pascalCase name }}OrderByWithRelationInput)
-  @IsOptional()
-  order?: {{ pascalCase name }}OrderByWithRelationInput;
-}
+@ArgsType()
+@ContractFields<PaginationOffset{{pascalCasePlural name}}DTO>(FILTERS)
+export class Pagination{{pascalCasePlural name}}OffsetArgs extends PaginationOffset{{pascalCasePlural name}}DTO {}

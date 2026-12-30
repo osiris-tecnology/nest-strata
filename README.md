@@ -16,18 +16,20 @@ bunx @osiris-labs/nest-strata --repo .
 
 ## ✨ What you get
 
-One model, such as `Tag`, becomes 38 files:
+One model, such as `Tag`, becomes 42 files:
 
-| Layer          | Files                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------- |
-| Domain         | Entity and repository port                                                            |
-| Application    | Create DTO and 12 use cases: create, update, delete, find, count, paginate and more   |
-| Infrastructure | Prisma repository and mapper, GraphQL resolver, model, inputs and args, and presenter |
-| Tests          | Unit tests for the entity and every use case, in-memory repository and e2e test       |
+| Layer          | Files                                                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain         | Entity and repository port                                                                                                               |
+| Application    | Create DTO and 12 use cases: create, update, delete, find, count, paginate and more                                                      |
+| Infrastructure | Prisma repository and mapper, and a module folder with the contract, GraphQL resolver, model, inputs and args, presenter and Nest module |
+| Tests          | Unit tests for the entity and every use case, in-memory repository and e2e test                                                          |
 
 Models with an `active` field also get the activate and deactivate use cases.
 
-It also updates `database.module.ts`, `http.module.ts` and the entity names in `i18n/locales`.
+With `--rest`, each model also gets a REST controller with the same operations, the documented result pages and an e2e test: 45 files.
+
+It also adds the repository to `database.module.ts`, the new module to `http.module.ts` and the entity names in `i18n/locales`.
 
 ## 🚀 Usage
 
@@ -50,12 +52,50 @@ nest-strata --repo . --model Tag
 
 This lists every file and exits with code 1 if the generation fails. Files that already exist are kept, unless you pass `--yes`.
 
+> Version 2 needs NestJs-Boilerplate 2.0.0 or newer. For an older project, use `@osiris-labs/nest-strata@1`.
+
+### REST routes
+
+```bash
+nest-strata --repo . --model Tag --rest
+```
+
+The routes do everything the GraphQL API does, with the same filters and permissions, and show up in the project's API docs. GraphQL and REST are built from the same generated contract, and the project's typecheck fails when a route or a field has no documentation.
+
+| Route                                               | What it does                                  |
+| --------------------------------------------------- | --------------------------------------------- |
+| `GET /tags`, `/tags/cursor`, `/tags/all`            | List by page, by cursor or without pagination |
+| `GET /tags/first`, `/tags/count`, `/tags/:id`       | Find the first match, count or find by id     |
+| `POST /tags`, `PATCH /tags/:id`, `DELETE /tags/:id` | Create, update and delete                     |
+| `POST /tags/batch`, `PATCH /tags/batch`             | Create and update many                        |
+| `POST /tags/batch/delete`                           | Delete many                                   |
+| `POST /tags/:id/activate`, `/tags/:id/deactivate`   | Only for models with an `active` field        |
+
+Filters go in the URL, in the format [nuqs](https://nuqs.dev) writes:
+
+```ts
+import { createSerializer, parseAsInteger, parseAsJson } from 'nuqs/server';
+
+const serialize = createSerializer({
+  page: parseAsInteger,
+  where: parseAsJson(value => value as object),
+  order: parseAsJson(value => value as object),
+});
+
+serialize('/tags', {
+  page: 1,
+  order: { id: 'desc' },
+  where: { label: { contains: 'nest', mode: 'insensitive' } },
+});
+```
+
 ### Options
 
 | Option           | What it does                                                          |
 | ---------------- | --------------------------------------------------------------------- |
 | `--repo <path>`  | Repository to generate into                                           |
 | `--model <Name>` | Generates every layer of one model, without the menu                  |
+| `--rest`         | Also generates the REST routes and their docs                         |
 | `--dry-run`      | Shows the result without writing anything                             |
 | `--yes`          | Overwrites existing files without review                              |
 | `--no-lint`      | Skips `eslint --fix` on the generated files                           |

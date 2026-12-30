@@ -203,10 +203,14 @@ export const GenerationScreen = ({
         mark('wiring', 'running');
 
         accumulator.push(
-          ...wireJobs.flatMap(({ job }) =>
+          ...wireJobs.flatMap(({ job, files }) =>
             [
               ...(job.layers.includes('nestjs')
                 ? generator.wireNestModules(job.name, dryRun)
+                : []),
+              ...(job.layers.includes('nestjs') &&
+              files.some(file => file.relPath.endsWith('.controller.ts'))
+                ? [generator.wireRestController(job.name, dryRun)]
                 : []),
               ...(job.layers.includes('infrastructure')
                 ? generator.registerI18nEntity(job.name, dryRun)

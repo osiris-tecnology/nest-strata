@@ -1,0 +1,335 @@
+import { Roles } from '@thallesp/nestjs-better-auth';
+
+{{#if (hasMoreUniques fields)}}
+import { type Where{{pascalCase name}}Unique } from '@domain/ports/repositories/{{pascalCase name}}Repository';
+{{/if}}
+{{#if (some fields "name" "active")}}
+import { Activate{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/activate-{{kebabCase name}}/Activate{{pascalCase name}}UseCase';
+import { Deactivate{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/deactivate-{{kebabCase name}}/Deactivate{{pascalCase name}}UseCase';
+{{/if}}
+import { Count{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/count-{{kebabCasePlural name}}/Count{{pascalCasePlural name}}UseCase';
+import { Create{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/create-{{kebabCase name}}/Create{{pascalCase name}}UseCase';
+import { Update{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/update-{{kebabCase name}}/Update{{pascalCase name}}UseCase';
+import { Delete{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/delete-{{kebabCase name}}/Delete{{pascalCase name}}UseCase';
+import { FindAll{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/find-all-{{kebabCasePlural name}}/FindAll{{pascalCasePlural name}}UseCase';
+import { FindFirst{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/find-first-{{kebabCase name}}/FindFirst{{pascalCase name}}UseCase';
+import { FindUnique{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/find-unique-{{kebabCase name}}/FindUnique{{pascalCase name}}UseCase';
+import { CreateMany{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/create-many-{{kebabCasePlural name}}/CreateMany{{pascalCasePlural name}}UseCase';
+import { UpdateMany{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/update-many-{{kebabCasePlural name}}/UpdateMany{{pascalCasePlural name}}UseCase';
+import { DeleteMany{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/delete-many-{{kebabCasePlural name}}/DeleteMany{{pascalCasePlural name}}UseCase';
+import { PaginationCursor{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/pagination-cursor-{{kebabCasePlural name}}/PaginationCursor{{pascalCasePlural name}}UseCase';
+import { PaginationOffset{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/pagination-offset-{{kebabCasePlural name}}/PaginationOffset{{pascalCasePlural name}}UseCase';
+
+import { {{pascalCase name}}Presenter } from '@infrastructure/http/modules/{{kebabCase name}}/presenter/{{kebabCase name}}.presenter';
+import { {{pascalCase name}}ResponseDTO } from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.response';
+import { RouteInput } from '@infrastructure/http/rest/decorators/route-input.decorator';
+import { type {{pascalCase name}}Contract } from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.contract';
+import { RestController } from '@infrastructure/http/rest/decorators/rest-controller.decorator';
+import {
+  {{pascalCasePlural name}}CursorPageDTO,
+  {{pascalCasePlural name}}OffsetPageDTO,
+} from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.page';
+import {
+  Create{{pascalCase name}}DTO,
+  Delete{{pascalCase name}}DTO,
+  Update{{pascalCase name}}DTO,
+  UpdateData{{pascalCase name}}DTO,
+  {{pascalCase name}}WhereUniqueDTO,
+} from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.input';
+import {
+  Count{{pascalCasePlural name}}DTO,
+  FindAll{{pascalCasePlural name}}DTO,
+  FindFirst{{pascalCase name}}DTO,
+  FindUnique{{pascalCase name}}DTO,
+  PaginationCursor{{pascalCasePlural name}}DTO,
+  PaginationOffset{{pascalCasePlural name}}DTO,
+} from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.query';
+
+import { ADMIN_ROLES } from '@infrastructure/auth/auth';
+
+@Roles(ADMIN_ROLES)
+@RestController<{{pascalCase name}}Controller>({
+  path: '{{kebabCasePlural name}}',
+  routes: {
+    create: {
+      method: 'POST',
+      body: Create{{pascalCase name}}DTO,
+      errors: [400, 401, 403],
+      summary: 'Create a {{words name}}',
+      response: () => {{pascalCase name}}ResponseDTO,
+      description: 'Saves a new {{words name}} and returns it.',
+    },
+    count: {
+      method: 'GET',
+      path: 'count',
+      errors: [400, 401, 403],
+      response: 'integer',
+      query: Count{{pascalCasePlural name}}DTO,
+      summary: 'Count {{wordsPlural name}}',
+      description: 'Returns the number of {{wordsPlural name}} that match the filter.',
+    },
+    findAll: {
+      path: 'all',
+      method: 'GET',
+      errors: [400, 401, 403],
+      query: FindAll{{pascalCasePlural name}}DTO,
+      response: [() => {{pascalCase name}}ResponseDTO],
+      summary: 'List {{wordsPlural name}} without pagination data',
+      description: 'Returns only the list, up to `limit` items.',
+    },
+    paginationOffset: {
+      method: 'GET',
+      errors: [400, 401, 403],
+      summary: 'List {{wordsPlural name}} by page',
+      query: PaginationOffset{{pascalCasePlural name}}DTO,
+      response: () => {{pascalCasePlural name}}OffsetPageDTO,
+      description:
+        'Returns one page, with the total and the numbers of the pages around it.',
+    },
+    findFirst: {
+      method: 'GET',
+      path: 'first',
+      errors: [400, 401, 403, 404],
+      query: FindFirst{{pascalCase name}}DTO,
+      response: () => {{pascalCase name}}ResponseDTO,
+      summary: 'Find the first {{words name}} that matches a filter',
+      description: 'Returns a single {{words name}}, or 404 when nothing matches.',
+    },
+    createMany: {
+      path: 'batch',
+      method: 'POST',
+      body: [Create{{pascalCase name}}DTO],
+      errors: [400, 401, 403],
+      summary: 'Create many {{wordsPlural name}}',
+      response: [() => {{pascalCase name}}ResponseDTO],
+      description:
+        'Creates every {{words name}} of the list, or none of them.',
+    },
+    update: {
+      path: ':id',
+      method: 'PATCH',
+      body: UpdateData{{pascalCase name}}DTO,
+      summary: 'Update a {{words name}}',
+      params: {{pascalCase name}}WhereUniqueDTO,
+      errors: [400, 401, 403, 404],
+      response: () => {{pascalCase name}}ResponseDTO,
+      description: 'Changes only the fields that were sent.',
+    },
+    updateMany: {
+      path: 'batch',
+      method: 'PATCH',
+      body: [Update{{pascalCase name}}DTO],
+      errors: [400, 401, 403, 404],
+      summary: 'Update many {{wordsPlural name}}',
+      response: [() => {{pascalCase name}}ResponseDTO],
+      description:
+        'Each item says which {{words name}} to change and what to change.',
+    },
+    findUnique: {
+      path: ':id',
+      method: 'GET',
+      body: undefined,
+      errors: [400, 401, 403, 404],
+      params: {{pascalCase name}}WhereUniqueDTO,
+      summary: 'Find a {{words name}} by id',
+      response: () => {{pascalCase name}}ResponseDTO,
+      description:
+        'Returns the {{words name}}, or 404 when it does not exist.',
+    },
+    delete: {
+      path: ':id',
+      body: undefined,
+      method: 'DELETE',
+      summary: 'Delete a {{words name}}',
+      params: {{pascalCase name}}WhereUniqueDTO,
+      errors: [400, 401, 403, 404],
+      response: () => {{pascalCase name}}ResponseDTO,
+      description:
+        'Deletes the {{words name}} for good and returns it.',
+    },
+    deleteMany: {
+      status: 200,
+      method: 'POST',
+      path: 'batch/delete',
+      body: [Delete{{pascalCase name}}DTO],
+      errors: [400, 401, 403, 404],
+      summary: 'Delete many {{wordsPlural name}}',
+      response: [() => {{pascalCase name}}ResponseDTO],
+      description:
+        'Deletes the {{wordsPlural name}} of the list for good and returns them.',
+    },
+    paginationCursor: {
+      method: 'GET',
+      path: 'cursor',
+      errors: [400, 401, 403],
+      summary: 'List {{wordsPlural name}} by cursor',
+      query: PaginationCursor{{pascalCasePlural name}}DTO,
+      response: () => {{pascalCasePlural name}}CursorPageDTO,
+      description:
+        'Returns the items after or before a cursor. Better than pages for infinite scroll, because new records do not shift the list.',
+    },
+{{#if (some fields "name" "active")}}
+    activate: {
+      status: 200,
+      method: 'POST',
+      path: ':id/activate',
+      body: undefined,
+      params: {{pascalCase name}}WhereUniqueDTO,
+      summary: 'Activate a {{words name}}',
+      errors: [400, 401, 403, 404],
+      response: () => {{pascalCase name}}ResponseDTO,
+      description: 'Sets `active` to true and returns the {{words name}}.',
+    },
+    deactivate: {
+      status: 200,
+      method: 'POST',
+      path: ':id/deactivate',
+      body: undefined,
+      params: {{pascalCase name}}WhereUniqueDTO,
+      summary: 'Deactivate a {{words name}}',
+      errors: [400, 401, 403, 404],
+      response: () => {{pascalCase name}}ResponseDTO,
+      description: 'Sets `active` to false and returns the {{words name}}.',
+    },
+{{/if}}
+  },
+})
+export class {{pascalCase name}}Controller implements {{pascalCase name}}Contract {
+  constructor(
+    private readonly count{{pascalCasePlural name}}UseCase: Count{{pascalCasePlural name}}UseCase,
+    private readonly create{{pascalCase name}}UseCase: Create{{pascalCase name}}UseCase,
+    private readonly update{{pascalCase name}}UseCase: Update{{pascalCase name}}UseCase,
+    private readonly delete{{pascalCase name}}UseCase: Delete{{pascalCase name}}UseCase,
+    private readonly findAll{{pascalCasePlural name}}UseCase: FindAll{{pascalCasePlural name}}UseCase,
+    private readonly findFirst{{pascalCase name}}UseCase: FindFirst{{pascalCase name}}UseCase,
+    private readonly findUnique{{pascalCase name}}UseCase: FindUnique{{pascalCase name}}UseCase,
+    private readonly createMany{{pascalCasePlural name}}UseCase: CreateMany{{pascalCasePlural name}}UseCase,
+    private readonly updateMany{{pascalCasePlural name}}UseCase: UpdateMany{{pascalCasePlural name}}UseCase,
+    private readonly deleteMany{{pascalCasePlural name}}UseCase: DeleteMany{{pascalCasePlural name}}UseCase,
+    private readonly paginationCursor{{pascalCasePlural name}}UseCase: PaginationCursor{{pascalCasePlural name}}UseCase,
+    private readonly paginationOffset{{pascalCasePlural name}}UseCase: PaginationOffset{{pascalCasePlural name}}UseCase,
+{{#if (some fields "name" "active")}}
+    private readonly activate{{pascalCase name}}UseCase: Activate{{pascalCase name}}UseCase,
+    private readonly deactivate{{pascalCase name}}UseCase: Deactivate{{pascalCase name}}UseCase,
+{{/if}}
+  ) {}
+
+  async create(
+    @RouteInput() {{camelCase name}}: Create{{pascalCase name}}DTO,
+  ): Promise<{{pascalCase name}}ResponseDTO> {
+    const result = await this.create{{pascalCase name}}UseCase.execute({{camelCase name}});
+
+    return {{pascalCase name}}Presenter.toHTTP(result);
+  }
+
+  async update(
+    @RouteInput() {{camelCase name}}: Update{{pascalCase name}}DTO,
+  ): Promise<{{pascalCase name}}ResponseDTO> {
+    const result = await this.update{{pascalCase name}}UseCase.execute({{#if (hasMoreUniques fields)}}{ data: {{camelCase name}}.data, where: {{camelCase name}}.where as Where{{pascalCase name}}Unique }{{else}}{{camelCase name}}{{/if}});
+
+    return {{pascalCase name}}Presenter.toHTTP(result);
+  }
+
+  async delete(
+    @RouteInput() {{camelCase name}}: Delete{{pascalCase name}}DTO,
+  ): Promise<{{pascalCase name}}ResponseDTO> {
+    const result = await this.delete{{pascalCase name}}UseCase.execute({{#if (hasMoreUniques fields)}}{ where: {{camelCase name}}.where as Where{{pascalCase name}}Unique }{{else}}{{camelCase name}}{{/if}});
+
+    return {{pascalCase name}}Presenter.toHTTP(result);
+  }
+
+  async count(
+    @RouteInput() query: Count{{pascalCasePlural name}}DTO,
+  ): Promise<number> {
+    return this.count{{pascalCasePlural name}}UseCase.execute(query);
+  }
+
+  async createMany(
+    @RouteInput() {{camelCasePlural name}}: Create{{pascalCase name}}DTO[],
+  ): Promise<{{pascalCase name}}ResponseDTO[]> {
+    const result = await this.createMany{{pascalCasePlural name}}UseCase.execute({{camelCasePlural name}});
+
+    return result.map({{pascalCase name}}Presenter.toHTTP);
+  }
+
+  async updateMany(
+    @RouteInput() {{camelCasePlural name}}: Update{{pascalCase name}}DTO[],
+  ): Promise<{{pascalCase name}}ResponseDTO[]> {
+    const result = await this.updateMany{{pascalCasePlural name}}UseCase.execute({{camelCasePlural name}}{{#if (hasMoreUniques fields)}}.map(({ data, where }) => ({ data, where: where as Where{{pascalCase name}}Unique })){{/if}});
+
+    return result.map({{pascalCase name}}Presenter.toHTTP);
+  }
+
+  async deleteMany(
+    @RouteInput() {{camelCasePlural name}}: Delete{{pascalCase name}}DTO[],
+  ): Promise<{{pascalCase name}}ResponseDTO[]> {
+    const result = await this.deleteMany{{pascalCasePlural name}}UseCase.execute({{camelCasePlural name}}{{#if (hasMoreUniques fields)}}.map(({ where }) => ({ where: where as Where{{pascalCase name}}Unique })){{/if}});
+
+    return result.map({{pascalCase name}}Presenter.toHTTP);
+  }
+
+  async findFirst(
+    @RouteInput() query: FindFirst{{pascalCase name}}DTO,
+  ): Promise<{{pascalCase name}}ResponseDTO> {
+    const {{camelCase name}} = await this.findFirst{{pascalCase name}}UseCase.execute(query);
+
+    return {{pascalCase name}}Presenter.toHTTP({{camelCase name}});
+  }
+
+  async findAll(
+    @RouteInput() query: FindAll{{pascalCasePlural name}}DTO,
+  ): Promise<{{pascalCase name}}ResponseDTO[]> {
+    const {{camelCasePlural name}} = await this.findAll{{pascalCasePlural name}}UseCase.execute(query);
+
+    return {{camelCasePlural name}}.map({{pascalCase name}}Presenter.toHTTP);
+  }
+
+  async findUnique(
+    @RouteInput() { where }: FindUnique{{pascalCase name}}DTO,
+  ): Promise<{{pascalCase name}}ResponseDTO> {
+    const {{camelCase name}} = await this.findUnique{{pascalCase name}}UseCase.execute({ where{{#if (hasMoreUniques fields)}}: where as Where{{pascalCase name}}Unique{{/if}} });
+
+    return {{pascalCase name}}Presenter.toHTTP({{camelCase name}});
+  }
+
+  async paginationOffset(
+    @RouteInput() query: PaginationOffset{{pascalCasePlural name}}DTO,
+  ): Promise<{{pascalCasePlural name}}OffsetPageDTO> {
+    const pagination = await this.paginationOffset{{pascalCasePlural name}}UseCase.execute(query);
+
+    return {
+      ...pagination,
+      totalCount: await pagination.totalCount,
+      nodes: pagination.nodes.map({{pascalCase name}}Presenter.toHTTP),
+    };
+  }
+
+  async paginationCursor(
+    @RouteInput() query: PaginationCursor{{pascalCasePlural name}}DTO,
+  ): Promise<{{pascalCasePlural name}}CursorPageDTO> {
+    const pagination = await this.paginationCursor{{pascalCasePlural name}}UseCase.execute(query);
+
+    return {
+      ...pagination,
+      totalCount: await pagination.totalCount,
+      nodes: pagination.edges.map(edge => {{pascalCase name}}Presenter.toHTTP(edge.node)),
+      edges: pagination.edges.map(edge => ({
+        ...edge,
+        node: {{pascalCase name}}Presenter.toHTTP(edge.node),
+      })),
+    };
+  }
+{{#if (some fields "name" "active")}}
+  async activate(@RouteInput() { where }: FindUnique{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO> {
+    const result = await this.activate{{pascalCase name}}UseCase.execute({ where{{#if (hasMoreUniques fields)}}: where as Where{{pascalCase name}}Unique{{/if}} });
+
+    return {{pascalCase name}}Presenter.toHTTP(result);
+  }
+
+  async deactivate(@RouteInput() { where }: FindUnique{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO> {
+    const result = await this.deactivate{{pascalCase name}}UseCase.execute({ where{{#if (hasMoreUniques fields)}}: where as Where{{pascalCase name}}Unique{{/if}} });
+
+    return {{pascalCase name}}Presenter.toHTTP(result);
+  }
+{{/if}}
+}

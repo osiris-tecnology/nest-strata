@@ -8,7 +8,7 @@ import { GraphQLDateTimeISO } from 'graphql-scalars';
 import { OffsetPagination } from '@domain/shared/pagination/OffsetPagination';
 import { type SameKeys } from '@domain/shared/helpers/SameKeys';
 
-import { {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/dtos/{{ kebabCase name }}/{{ pascalCase name }}ResponseDTO';
+import { {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/modules/{{ kebabCase name }}/contract/{{ kebabCase name }}.response';
 import { PageInfoCursor } from '@infrastructure/http/graphql/pagination/page-info';
 import { PageInfoOffset } from '@infrastructure/http/graphql/pagination/page-info-offset';
 

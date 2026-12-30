@@ -1,0 +1,37 @@
+{{#each fields}}
+{{#if this.isEnum}}
+import { type {{pascalCase this.type}}Props } from '@domain/entities/{{ kebabCase ../name }}/{{pascalCase ../name}}';
+{{/if}}
+{{/each}}
+
+import { Contract } from '@infrastructure/http/contracts/decorators/contract.decorator';
+import { type DocumentationProps } from '@infrastructure/http/contracts/documentation/documentation';
+
+@Contract
+export abstract class {{pascalCase name}}ResponseDTO {
+  static readonly documentation: DocumentationProps<{{pascalCase name}}ResponseDTO> = {
+    id: {
+      type: 'uuid',
+      description: 'Id of the {{words name}}',
+      example: '0198b7f0-5f0e-7c3a-9d53-0f2b6f6f1c11',
+    },
+    {{#each fields}}
+    {{#unless isHideField}}
+    {{snakeCase name}}: {{{documentField this ../name "response"}}},
+    {{/unless}}
+    {{/each}}
+  };
+
+  id: string;
+  {{#each fields}}
+    {{#unless isHideField}}
+      {{#if isEnum}}
+        {{snakeCase name}}: {{pascalCase this.type}}Props;
+      {{else if (and isOptional (not hasDefault))}}
+        {{snakeCase name}}?: {{type}};
+      {{else}}
+        {{snakeCase name}}: {{type}};
+      {{/if}}
+    {{/unless}}
+  {{/each}}
+}

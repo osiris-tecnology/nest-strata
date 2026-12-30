@@ -62,6 +62,7 @@ const LAYER_OPTIONS: { value: Layer; hint: string; label: string }[] = [
     hint: 'Prisma & GraphQL',
     label: '🌐 Infrastructure',
   },
+  { value: 'rest', label: '🛣️  REST', hint: 'Controller & E2E tests' },
   { value: 'testing', hint: 'E2E tests', label: '🧪 Testing' },
   { value: 'nestjs', label: '🔌 NestJS', hint: 'Auto-wire modules' },
 ];
@@ -72,6 +73,9 @@ const FILE_LAYERS: Layer[] = [
   'infrastructure',
   'testing',
 ];
+
+const withRest = (layers: Layer[], isRest: boolean): Layer[] =>
+  isRest ? [...layers, 'rest'] : layers;
 
 const LAYER_LABEL: Record<Layer, string> = Object.fromEntries(
   LAYER_OPTIONS.map(option => [option.value, option.label]),
@@ -119,6 +123,7 @@ export const App = () => {
   const [currentModelIndex, setCurrentModelIndex] = useState(0);
 
   const [mode, setMode] = useState<GenMode>(CONFIG.lastMode ?? 'full');
+  const [isRest, setIsRest] = useState(CLI.rest);
   const [selectedRelativePaths, setSelectedRelativePaths] = useState<
     null | string[]
   >(null);
@@ -139,19 +144,22 @@ export const App = () => {
       Object.fromEntries(
         names.map(name => [
           name,
-          attempt<GenFile[]>(() => generator.planFiles(name, FILE_LAYERS), []),
+          attempt<GenFile[]>(
+            () => generator.planFiles(name, withRest(FILE_LAYERS, isRest)),
+            [],
+          ),
         ]),
       ),
-    [generator, names],
+    [generator, names, isRest],
   );
 
   const plannedJobs = useMemo<GenJob[]>(() => {
     if (isAuto) {
       return [
         {
-          layers: ALL_LAYERS,
           selectedRelPaths: null,
           name: AUTO_MODEL as string,
+          layers: withRest(ALL_LAYERS, isRest),
         },
       ];
     }
@@ -159,14 +167,14 @@ export const App = () => {
     if (mode === 'full') {
       return names.map(name => ({
         name,
-        layers: ALL_LAYERS,
         selectedRelPaths: null,
         fields: fieldsByModel[name],
+        layers: withRest(ALL_LAYERS, isRest),
       }));
     }
 
     const jobLayers: Layer[] = [
-      ...FILE_LAYERS,
+      ...withRest(FILE_LAYERS, isRest),
       ...(shouldWireNest ? (['nestjs'] as Layer[]) : []),
     ];
 
@@ -178,6 +186,7 @@ export const App = () => {
     }));
   }, [
     isAuto,
+    isRest,
     names,
     fieldsByModel,
     mode,
@@ -451,7 +460,7 @@ export const App = () => {
 
       {step === 'mode' && (
         <Box flexDirection="column">
-          <Text bold>🚀 Generation strategy</Text>
+          <Text bold>🚀 Generation strategy{isRest && ' · with REST'}</Text>
           <Box gap={1}>
             <Help keymap={KEYMAPS.Strategy} compact />
             {CONFIG.lastMode && (
@@ -466,6 +475,15 @@ export const App = () => {
                   label: '🔥 Full Stack',
                   hint: 'all layers (recommended)',
                 },
+                ...(generator.hasModuleSupport()
+                  ? [
+                      {
+                        value: 'rest',
+                        label: '🛣️  Full Stack + REST',
+                        hint: 'all layers, plus REST routes with docs',
+                      },
+                    ]
+                  : []),
                 {
                   value: 'partial',
                   label: '🧩 Selective',
@@ -473,7 +491,11 @@ export const App = () => {
                 },
               ]}
               onSubmit={value => {
-                const chosen = value as GenMode;
+                setIsRest(
+                  value === 'full' ? CLI.rest : generator.hasModuleSupport(),
+                );
+
+                const chosen: GenMode = value === 'partial' ? value : 'full';
                 setMode(chosen);
 
                 if (chosen === 'full') {
@@ -482,6 +504,7 @@ export const App = () => {
                 } else {
                   const allRelativePaths = Object.values(filesByModel)
                     .flat()
+                    .filter(file => file.layer !== 'rest' || CLI.rest)
                     .map(file => file.relPath);
                   setTreeSelection([...allRelativePaths, NEST_WIRE]);
                   setStep('layers');
@@ -495,26 +518,27 @@ export const App = () => {
       {step === 'layers' &&
         (() => {
           const nodes: TreeMultiSelectNode[] = names.flatMap(model => {
-            const layerNodes: TreeMultiSelectNode[] = FILE_LAYERS.flatMap(
-              layer => {
-                const layerFiles = (filesByModel[model] ?? []).filter(
-                  file => file.layer === layer,
-                );
-                if (layerFiles.length === 0) return [];
+            const layerNodes: TreeMultiSelectNode[] = withRest(
+              FILE_LAYERS,
+              isRest,
+            ).flatMap(layer => {
+              const layerFiles = (filesByModel[model] ?? []).filter(
+                file => file.layer === layer,
+              );
+              if (layerFiles.length === 0) return [];
 
-                return [
-                  {
-                    label: LAYER_LABEL[layer],
-                    value: `${model}:layer:${layer}`,
-                    hint: `${layerFiles.length} files`,
-                    children: layerFiles.map(file => ({
-                      value: file.relPath,
-                      label: file.relPath.replace(/^src\//, ''),
-                    })),
-                  },
-                ];
-              },
-            );
+              return [
+                {
+                  label: LAYER_LABEL[layer],
+                  value: `${model}:layer:${layer}`,
+                  hint: `${layerFiles.length} files`,
+                  children: layerFiles.map(file => ({
+                    value: file.relPath,
+                    label: file.relPath.replace(/^src\//, ''),
+                  })),
+                },
+              ];
+            });
             if (layerNodes.length === 0) return [];
 
             return [

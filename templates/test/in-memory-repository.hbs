@@ -184,27 +184,14 @@ export class InMemory{{ pascalCase name }}Repository implements {{ pascalCase na
   }
 
   async findFirst(parameters: FindFirst{{ pascalCase name }}): Promise<{{ pascalCase name }}> {
-    const {{ camelCase name }} = this.{{ camelCasePlural name }}.find(current{{ pascalCase name }} => {
-      if (
-          parameters.where?.id &&
-            current{{ pascalCase name }}.id !== parameters.where.id.equals
-        ) {
-          return true;
-        }
-
-      {{#each fields}}
-        {{#if isUnique}}
-          if (
-            parameters.where?.{{ camelCase name }} &&
-            current{{ pascalCase ../name }}.{{ camelCase name }} !== parameters.where.{{ camelCase name }}.equals
-          ) {
-            return true;
-          }
-        {{/if}}
-      {{/each}}
-
-      return false;
-    });
+    const {{ camelCase name }} = this.{{ camelCasePlural name }}.find(current{{ pascalCase name }} =>
+        (parameters.where?.id?.equals === undefined || current{{ pascalCase name }}.id === parameters.where.id.equals)
+        {{#each fields}}
+          {{#if isUnique}}
+            && (parameters.where?.{{name}}?.equals === undefined || current{{ pascalCase ../name }}.{{ camelCase name }} === parameters.where.{{name}}.equals)
+          {{/if}}
+        {{/each}}
+    );
 
     if (!{{ camelCase name }}) {
       throw new Error('{{ pascalCase name }} not found!');
@@ -291,27 +278,14 @@ export class InMemory{{ pascalCase name }}Repository implements {{ pascalCase na
   ): Promise<OffsetPagination<{{ pascalCase name }}>> {
     const { where, order, page = 1, limit = 10 } = parameters;
 
-    const filtered{{ pascalCasePlural name }} = this.{{ camelCasePlural name }}.filter({{ camelCase name }} => {
-        if (
-          where?.id &&
-            {{ camelCase name }}.id !== where.id.equals
-        ) {
-          return true;
-        }
-
-      {{#each fields}}
-        {{#if isUnique}}
-          if (
-            where?.{{ camelCase name }} &&
-            {{ camelCase ../name }}.{{ camelCase name }} !== where.{{ camelCase name }}.equals
-          ) {
-            return true;
-          }
-        {{/if}}
-      {{/each}}
-
-      return true;
-    });
+    const filtered{{ pascalCasePlural name }} = this.{{ camelCasePlural name }}.filter({{ camelCase name }} =>
+        (where?.id?.equals === undefined || {{ camelCase name }}.id === where.id.equals)
+        {{#each fields}}
+          {{#if isUnique}}
+            && (where?.{{name}}?.equals === undefined || {{ camelCase ../name }}.{{ camelCase name }} === where.{{name}}.equals)
+          {{/if}}
+        {{/each}}
+    );
 
     const ordered{{ pascalCasePlural name }} = filtered{{ pascalCasePlural name }}.toSorted((first, second) => {
       if (!order) return 0;

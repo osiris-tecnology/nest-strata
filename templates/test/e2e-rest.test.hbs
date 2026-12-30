@@ -1,0 +1,252 @@
+import { randomUUID } from 'node:crypto';
+
+import request from 'supertest';
+
+import { factory } from '@test/helpers/factory';
+import { type TestApp, createTestApp } from '@test/helpers/test-app';
+
+import { createApiDocument } from '@infrastructure/bootstrap/server/api-document';
+
+type QueryProps = Record<string, number | object | string>;
+
+const toQuery = (query: QueryProps) =>
+  Object.fromEntries(
+    Object.entries(query).map(([name, value]) => [
+      name,
+      typeof value === 'object' ? JSON.stringify(value) : String(value),
+    ]),
+  );
+
+describe('{{ pascalCase name }} REST (E2E)', () => {
+  let testApp: TestApp;
+
+  beforeAll(async () => {
+    testApp = await createTestApp();
+  });
+
+  beforeEach(async () => {
+    await testApp.reset();
+  });
+
+  afterAll(async () => {
+    await testApp.close();
+  });
+
+  const seed = () => factory.create(testApp.prisma, '{{ pascalCase name }}');
+
+  const count = () => testApp.count('{{ pascalCase name }}');
+
+  const findById = (id: string) =>
+    testApp.prisma.orm.{{ pascalCase name }}.where({ id }).first();
+
+  const buildInput = async () => {
+    const record = await factory.build(testApp.prisma, '{{ pascalCase name }}');
+
+    const input = {
+      {{#each fields}}
+      {{#unless (or (eq this.name "created_at") (eq this.name "updated_at") (eq this.name "active"))}}
+      {{snakeCase this.name}}: record.{{snakeCase this.name}},
+      {{/unless}}
+      {{/each}}
+    };
+
+    return Object.fromEntries(
+      Object.entries(input).filter(([, value]) => value !== undefined),
+    ) as typeof input;
+  };
+
+  const server = () => request(testApp.app.getHttpServer());
+
+  const get = (path: string, query: QueryProps = {}) =>
+    server().get(path).query(toQuery(query)).set('Cookie', testApp.cookie);
+
+  const send = (method: 'post' | 'patch' | 'delete', path: string) =>
+    server()[method](path).set('Cookie', testApp.cookie);
+
+  describe('access', () => {
+    it('should reject a request without a session', async () => {
+      await server().get('/{{ kebabCasePlural name }}').expect(401);
+      await server().post('/{{ kebabCasePlural name }}').send({}).expect(401);
+    });
+
+    it('should reject a user who is not an admin', async () => {
+      const record = await seed();
+
+      const user = await testApp.auth.saveUser(testApp.auth.createUser());
+
+      const headers = await testApp.auth.getAuthHeaders({ userId: user.id });
+
+      testApp.cookie = headers.get('cookie') ?? '';
+
+      await get('/{{ kebabCasePlural name }}').expect(403);
+      await get(`/{{ kebabCasePlural name }}/${record.id}`).expect(403);
+      await send('delete', `/{{ kebabCasePlural name }}/${record.id}`).expect(403);
+
+      expect(await findById(record.id)).not.toBeNull();
+    });
+  });
+
+  describe('queries', () => {
+    it('should find a {{ camelCase name }} by id', async () => {
+      const record = await seed();
+
+      const { body } = await get(`/{{ kebabCasePlural name }}/${record.id}`).expect(200);
+
+      expect(body.id).toBe(record.id);
+
+      await get(`/{{ kebabCasePlural name }}/${randomUUID()}`).expect(404);
+      await get('/{{ kebabCasePlural name }}/not-an-id').expect(400);
+    });
+
+    it('should paginate by page', async () => {
+      await seed();
+      await seed();
+
+      const { body } = await get('/{{ kebabCasePlural name }}', { page: 1, limit: 1 }).expect(200);
+
+      expect(body.nodes).toHaveLength(1);
+      expect(body.totalCount).toBe(await count());
+      expect(body.pageInfo).toMatchObject({ nextPage: 2, isLastPage: false });
+    });
+
+    it('should paginate by cursor', async () => {
+      await seed();
+      await seed();
+
+      const first = await get('/{{ kebabCasePlural name }}/cursor', { first: 1 }).expect(200);
+
+      expect(first.body.edges).toHaveLength(1);
+      expect(first.body.totalCount).toBe(await count());
+
+      const second = await get('/{{ kebabCasePlural name }}/cursor', {
+        first: 1,
+        after: first.body.pageInfo.endCursor,
+      }).expect(200);
+
+      expect(second.body.nodes[0].id).not.toBe(first.body.nodes[0].id);
+    });
+
+    it('should filter and sort', async () => {
+      const [first, second, third] = [await seed(), await seed(), await seed()];
+
+      const where = {
+        NOT: [{ id: { equals: third.id } }],
+        OR: [
+          { id: { equals: first.id } },
+          { id: { in: [second.id, third.id] } },
+        ],
+      };
+
+      const { body } = await get('/{{ kebabCasePlural name }}/all', {
+        where,
+        order: { id: 'desc' },
+      }).expect(200);
+
+      expect(body.map((item: { id: string }) => item.id)).toEqual(
+        [first.id, second.id]
+          .toSorted((before, after) => before.localeCompare(after))
+          .toReversed(),
+      );
+
+      await get('/{{ kebabCasePlural name }}/count', { where }).expect(200, String(2));
+
+      const found = await get('/{{ kebabCasePlural name }}/first', {
+        where: { id: { equals: second.id } },
+      }).expect(200);
+
+      expect(found.body.id).toBe(second.id);
+    });
+
+    it('should reject invalid parameters', async () => {
+      await get('/{{ kebabCasePlural name }}', { page: 0 }).expect(400);
+      await get('/{{ kebabCasePlural name }}', { limit: 101 }).expect(400);
+      await get('/{{ kebabCasePlural name }}', { where: '{"id"' }).expect(400);
+      await get('/{{ kebabCasePlural name }}', { where: { unknown_field: {} } }).expect(400);
+      await get('/{{ kebabCasePlural name }}', { order: { id: 'up' } }).expect(400);
+      await get('/{{ kebabCasePlural name }}', { unknown: 'a' }).expect(400);
+    });
+  });
+
+  describe('mutations', () => {
+    it('should create one and many {{ camelCasePlural name }}', async () => {
+      const input = await buildInput();
+
+      const { body } = await send('post', '/{{ kebabCasePlural name }}').send(input).expect(201);
+
+      expect(await findById(body.id)).toMatchObject(input);
+
+      const many = await send('post', '/{{ kebabCasePlural name }}/batch')
+        .send([await buildInput(), await buildInput()])
+        .expect(201);
+
+      expect(many.body).toHaveLength(2);
+    });
+
+    it('should update one and many {{ camelCasePlural name }}', async () => {
+      const record = await seed();
+      const inputs = [await buildInput(), await buildInput()];
+
+      await send('patch', `/{{ kebabCasePlural name }}/${record.id}`).send(inputs[0]).expect(200);
+
+      expect(await findById(record.id)).toMatchObject(inputs[0]);
+
+      await send('patch', '/{{ kebabCasePlural name }}/batch')
+        .send([{ data: inputs[1], where: { id: record.id } }])
+        .expect(200);
+
+      expect(await findById(record.id)).toMatchObject(inputs[1]);
+    });
+
+    it('should delete one and many {{ camelCasePlural name }}', async () => {
+      const records = [await seed(), await seed(), await seed()];
+
+      await send('delete', `/{{ kebabCasePlural name }}/${records[0].id}`).expect(200);
+      await send('delete', `/{{ kebabCasePlural name }}/${records[0].id}`).expect(404);
+
+      await send('post', '/{{ kebabCasePlural name }}/batch/delete')
+        .send(records.slice(1).map(({ id }) => ({ where: { id } })))
+        .expect(200);
+
+      for (const { id } of records) expect(await findById(id)).toBeNull();
+    });
+{{#if (some fields "name" "active")}}
+
+    it('should deactivate and activate a {{ camelCase name }}', async () => {
+      const { id } = await seed();
+
+      await send('post', `/{{ kebabCasePlural name }}/${id}/deactivate`).expect(200);
+
+      expect(await findById(id)).toMatchObject({ active: false });
+
+      await send('post', `/{{ kebabCasePlural name }}/${id}/activate`).expect(200);
+
+      expect(await findById(id)).toMatchObject({ active: true });
+    });
+{{/if}}
+
+    it('should reject an unknown field in the body', async () => {
+      const input = await buildInput();
+
+      await send('post', '/{{ kebabCasePlural name }}')
+        .send({ ...input, id: randomUUID() })
+        .expect(400);
+    });
+  });
+
+  describe('documentation', () => {
+    it('should describe the filters', () => {
+      const { paths } = createApiDocument(testApp.app);
+
+      expect(paths['/{{ kebabCasePlural name }}'].get?.parameters).toContainEqual(
+        expect.objectContaining({
+          name: 'where',
+          content: {
+            'application/json': expect.objectContaining({
+              schema: { $ref: '#/components/schemas/{{ pascalCase name }}WhereDTO' },
+            }),
+          },
+        }),
+      );
+    });
+  });
+});
