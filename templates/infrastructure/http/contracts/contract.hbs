@@ -1,0 +1,36 @@
+import { type RelayPagination } from '@domain/shared/pagination/RelayPagination';
+import { type OffsetPagination } from '@domain/shared/pagination/OffsetPagination';
+
+import { type {{pascalCase name}}ResponseDTO } from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.response';
+import {
+  type Create{{pascalCase name}}DTO,
+  type Delete{{pascalCase name}}DTO,
+  type Update{{pascalCase name}}DTO,
+} from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.input';
+import {
+  type Count{{pascalCasePlural name}}DTO,
+  type FindAll{{pascalCasePlural name}}DTO,
+  type FindFirst{{pascalCase name}}DTO,
+  type FindUnique{{pascalCase name}}DTO,
+  type PaginationCursor{{pascalCasePlural name}}DTO,
+  type PaginationOffset{{pascalCasePlural name}}DTO,
+} from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.query';
+
+export abstract class {{pascalCase name}}Contract {
+  abstract create({{camelCase name}}: Create{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+  abstract update({{camelCase name}}: Update{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+  abstract delete({{camelCase name}}: Delete{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+{{#if (some fields "name" "active")}}
+  abstract activate(query: FindUnique{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+  abstract deactivate(query: FindUnique{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+{{/if}}
+  abstract createMany({{camelCasePlural name}}: Create{{pascalCase name}}DTO[]): Promise<{{pascalCase name}}ResponseDTO[]>;
+  abstract updateMany({{camelCasePlural name}}: Update{{pascalCase name}}DTO[]): Promise<{{pascalCase name}}ResponseDTO[]>;
+  abstract deleteMany({{camelCasePlural name}}: Delete{{pascalCase name}}DTO[]): Promise<{{pascalCase name}}ResponseDTO[]>;
+  abstract count(query: Count{{pascalCasePlural name}}DTO): Promise<number>;
+  abstract findAll(query: FindAll{{pascalCasePlural name}}DTO): Promise<{{pascalCase name}}ResponseDTO[]>;
+  abstract findFirst(query: FindFirst{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+  abstract findUnique(query: FindUnique{{pascalCase name}}DTO): Promise<{{pascalCase name}}ResponseDTO>;
+  abstract paginationCursor(query: PaginationCursor{{pascalCasePlural name}}DTO): Promise<RelayPagination<{{pascalCase name}}ResponseDTO>>;
+  abstract paginationOffset(query: PaginationOffset{{pascalCasePlural name}}DTO): Promise<OffsetPagination<{{pascalCase name}}ResponseDTO>>;
+}

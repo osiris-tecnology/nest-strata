@@ -27,7 +27,7 @@ const firstLine = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).split('\n')[0];
 
 export type Layer =
-  'domain' | 'nestjs' | 'testing' | 'application' | 'infrastructure';
+  'rest' | 'domain' | 'nestjs' | 'testing' | 'application' | 'infrastructure';
 
 export type GenFile = {
   layer: Layer;
@@ -109,12 +109,14 @@ export type Generator = {
   repoRoot: string;
   schemaPath: string;
   listModels: () => string[];
+  hasModuleSupport: () => boolean;
   reviewJob: (job: GenJob) => ReviewFile[];
   getModelFields: (name: string) => PrismaField[];
   previewPlan: (name: string, layers: Layer[]) => PreviewFile[];
   renderFile: (file: GenFile, context: RenderContext) => string;
   wireNestModules: (name: string, dryRun?: boolean) => GenResult[];
   runPrismaFormat: () => Promise<{ ok: boolean; message: string }>;
+  wireRestController: (name: string, dryRun?: boolean) => GenResult;
   runPrismaGenerate: () => Promise<{ ok: boolean; message: string }>;
   registerI18nEntity: (name: string, dryRun?: boolean) => GenResult[];
   buildContext: (name: string, fieldsOverride?: PrismaField[]) => RenderContext;
@@ -142,6 +144,9 @@ export type Generator = {
     dryRun?: boolean,
   ) => { ok: boolean; message: string; changed: boolean };
 };
+
+const MODULE_SUPPORT =
+  'src/infrastructure/http/contracts/decorators/contract.decorator.ts';
 
 const TEMPLATE_MARKER = 'templates/domain/entities/entity.hbs';
 
@@ -364,6 +369,8 @@ export const createGenerator = (repoRoot: string): Generator => {
     }
   };
 
+  const hasModuleSupport = () => existsSync(out(MODULE_SUPPORT));
+
   const planFiles = (
     name: string,
     layers: Layer[],
@@ -372,6 +379,8 @@ export const createGenerator = (repoRoot: string): Generator => {
     const pascalName = pascalCase(name);
     const kebabName = kebabCase(name);
     const kp = kebabCase(pluralize(name));
+
+    const module = `src/infrastructure/http/modules/${kebabName}`;
 
     const files: GenFile[] = [];
     const add = (layer: Layer, template: string, outPath: string) =>
@@ -428,6 +437,12 @@ export const createGenerator = (repoRoot: string): Generator => {
       });
     }
 
+    if ((has('infrastructure') || has('rest')) && !hasModuleSupport()) {
+      throw new Error(
+        `${MODULE_SUPPORT} is missing. Update NestJs-Boilerplate and try again.`,
+      );
+    }
+
     if (has('infrastructure')) {
       const infra = 'src/infrastructure';
       add(
@@ -444,36 +459,34 @@ export const createGenerator = (repoRoot: string): Generator => {
           `${infra}/adapters/persistence/prisma/repositories/Prisma${pascalName}Repository.ts`,
         ),
       );
+
+      ['contract', 'input', 'query', 'response'].forEach(role => {
+        add(
+          'infrastructure',
+          tpl(`infrastructure/http/contracts/${role}.hbs`),
+          out(`${module}/contract/${kebabName}.${role}.ts`),
+        );
+      });
+
+      ['resolver', 'model', 'input', 'args'].forEach(role => {
+        add(
+          'infrastructure',
+          tpl(`infrastructure/http/graphql/${role}.hbs`),
+          out(`${module}/graphql/${kebabName}.${role}.ts`),
+        );
+      });
+
       add(
         'infrastructure',
-        tpl('infrastructure/http/dtos/response.hbs'),
-        out(`${infra}/http/dtos/${kebabName}/${pascalName}ResponseDTO.ts`),
-      );
-      add(
-        'infrastructure',
-        tpl('infrastructure/http/graphql/resolver.hbs'),
-        out(`${infra}/http/graphql/resolvers/${kebabName}.resolver.ts`),
-      );
-      add(
-        'infrastructure',
-        tpl('infrastructure/http/graphql/model.hbs'),
-        out(`${infra}/http/graphql/models/${kebabName}.model.ts`),
-      );
-      add(
-        'infrastructure',
-        tpl('infrastructure/http/graphql/input.hbs'),
-        out(`${infra}/http/graphql/inputs/${kebabName}.input.ts`),
-      );
-      add(
-        'infrastructure',
-        tpl('infrastructure/http/graphql/args.hbs'),
-        out(`${infra}/http/graphql/args/${kebabName}.args.ts`),
+        tpl('infrastructure/http/module.hbs'),
+        out(`${module}/${kebabName}.module.ts`),
       );
       add(
         'infrastructure',
         tpl('infrastructure/http/presenter.hbs'),
-        out(`${infra}/http/presenters/${pascalName}Presenter.ts`),
+        out(`${module}/presenter/${kebabName}.presenter.ts`),
       );
+
       add(
         'infrastructure',
         tpl('test/in-memory-repository.hbs'),
@@ -481,8 +494,30 @@ export const createGenerator = (repoRoot: string): Generator => {
       );
     }
 
+    if (has('rest')) {
+      add(
+        'rest',
+        tpl('infrastructure/http/contracts/page.hbs'),
+        out(`${module}/contract/${kebabName}.page.ts`),
+      );
+      add(
+        'rest',
+        tpl('infrastructure/http/rest/controller.hbs'),
+        out(`${module}/rest/${kebabName}.controller.ts`),
+      );
+      add(
+        'rest',
+        tpl('test/e2e-rest.test.hbs'),
+        out(`test/e2e/modules/${kp}-rest.test.ts`),
+      );
+    }
+
     if (has('testing')) {
-      add('testing', tpl('test/e2e.test.hbs'), out(`test/e2e/${kp}.test.ts`));
+      add(
+        'testing',
+        tpl('test/e2e.test.hbs'),
+        out(`test/e2e/modules/${kp}.test.ts`),
+      );
     }
 
     return files;
@@ -608,35 +643,24 @@ export const createGenerator = (repoRoot: string): Generator => {
       } else {
         let content = readFileSync(httpPath, 'utf8');
 
-        if (content.includes(`${pascalName}Resolver`)) {
+        if (content.includes(`${pascalName}Module`)) {
           results.push({ status: 'skipped', relPath: httpModulePath });
         } else {
-          const useCases = selectUseCases(getModelFields(name)).map(uc =>
-            useCaseNames(name, uc),
-          );
-          const importLines = [
-            `import { ${pascalName}Resolver } from '@infrastructure/http/graphql/resolvers/${kebabName}.resolver';`,
-            ...useCases.map(
-              ({ folder, className }) =>
-                `import { ${className} } from '@application/${folder}/${className}';`,
-            ),
-          ].join('\n');
-          const providerBlock = [
-            `${pascalName}Resolver`,
-            ...useCases.map(({ className }) => className),
-          ]
-            .map(provider => `${provider},`)
-            .join('\n');
+          content = content
+            .replace(
+              /import { Module } from '@nestjs\/common';/,
+              `$&\nimport { ${pascalName}Module } from '@infrastructure/http/modules/${kebabName}/${kebabName}.module';`,
+            )
+            .replace(
+              /imports:\s*\[([^\]]*)\]/,
+              (_match, inner: string) =>
+                `imports: [${inner.trimEnd()}\n    ${pascalName}Module,\n  ]`,
+            );
 
-          content = content.replace(
-            /import { Module } from '@nestjs\/common';/,
-            `$&\n${importLines}`,
-          );
-          content = content.replace(
-            /providers:\s*\[((?:.|\n)*?)\]/m,
-            (_m, inner) =>
-              `providers: [${inner.trimEnd()}\n${providerBlock}\n  ]`,
-          );
+          if (!content.includes(`    ${pascalName}Module,`)) {
+            throw new Error('no imports list to add the module to');
+          }
+
           if (!dryRun) writeFileSync(httpPath, content);
           results.push({ status: 'overwritten', relPath: httpModulePath });
         }
@@ -650,6 +674,47 @@ export const createGenerator = (repoRoot: string): Generator => {
     }
 
     return results;
+  };
+
+  const wireRestController = (name: string, dryRun = false): GenResult => {
+    const kebabName = kebabCase(name);
+    const className = `${pascalCase(name)}Controller`;
+    const folder = `src/infrastructure/http/modules/${kebabName}`;
+    const modulePath = out(`${folder}/${kebabName}.module.ts`);
+    const moduleRelativePath = relative(root, modulePath);
+
+    try {
+      if (dryRun && !existsSync(modulePath)) {
+        return { status: 'overwritten', relPath: moduleRelativePath };
+      }
+
+      const content = readFileSync(modulePath, 'utf8');
+
+      if (content.includes(className)) {
+        return { status: 'skipped', relPath: moduleRelativePath };
+      }
+
+      const next = content
+        .replace(
+          /import { Module } from '@nestjs\/common';/,
+          `$&\nimport { ${className} } from '@infrastructure/http/modules/${kebabName}/rest/${kebabName}.controller';`,
+        )
+        .replace('@Module({', `$&\n  controllers: [${className}],`);
+
+      if (!next.includes(`controllers: [${className}]`)) {
+        throw new Error('no @Module() to add the REST controller to');
+      }
+
+      if (!dryRun) writeFileSync(modulePath, next);
+
+      return { status: 'overwritten', relPath: moduleRelativePath };
+    } catch (error) {
+      return {
+        status: 'error',
+        relPath: moduleRelativePath,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
   };
 
   const reviewJob = (job: GenJob): ReviewFile[] => {
@@ -859,7 +924,9 @@ export const createGenerator = (repoRoot: string): Generator => {
     wireNestModules,
     runPrismaFormat,
     writeModelFields,
+    hasModuleSupport,
     runPrismaGenerate,
+    wireRestController,
     registerI18nEntity,
     previewModelFields,
     schemaPath: SCHEMA_PATH,

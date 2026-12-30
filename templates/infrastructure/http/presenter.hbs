@@ -1,7 +1,7 @@
 import { type {{ pascalCase name }} } from '@domain/entities/{{ kebabCase name }}/{{ pascalCase name }}';
 import { type Complete } from '@domain/shared/helpers/Complete';
 
-import { type {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/dtos/{{ kebabCase name }}/{{ pascalCase name }}ResponseDTO';
+import { type {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/modules/{{ kebabCase name }}/contract/{{ kebabCase name }}.response';
 
 export class {{ pascalCase name }}Presenter {
   static toHTTP({{ camelCase name }}: {{ pascalCase name }}): {{ pascalCase name }}ResponseDTO {

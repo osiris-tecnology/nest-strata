@@ -28,18 +28,19 @@ import { DeleteMany{{ pascalCasePlural name }}UseCase } from '@application/use-c
 import { PaginationCursor{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/pagination-cursor-{{ kebabCasePlural name }}/PaginationCursor{{ pascalCasePlural name }}UseCase';
 import { PaginationOffset{{ pascalCasePlural name }}UseCase } from '@application/use-cases/{{ kebabCase name }}/pagination-offset-{{ kebabCasePlural name }}/PaginationOffset{{ pascalCasePlural name }}UseCase';
 
-import { {{ pascalCase name }}Presenter } from '@infrastructure/http/presenters/{{ pascalCase name }}Presenter';
-import { {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/dtos/{{ kebabCase name }}/{{ pascalCase name }}ResponseDTO';
+import { {{ pascalCase name }}Presenter } from '@infrastructure/http/modules/{{kebabCase name}}/presenter/{{kebabCase name}}.presenter';
+import { type {{ pascalCase name }}Contract } from '@infrastructure/http/modules/{{ kebabCase name }}/contract/{{ kebabCase name }}.contract';
+import { {{ pascalCase name }}ResponseDTO } from '@infrastructure/http/modules/{{ kebabCase name }}/contract/{{ kebabCase name }}.response';
 import {
   Create{{ pascalCase name }}Input,
   Update{{ pascalCase name }}Input,
   Delete{{ pascalCase name }}Input,
-} from '@infrastructure/http/graphql/inputs/{{kebabCase name}}.input';
+} from '@infrastructure/http/modules/{{kebabCase name}}/graphql/{{kebabCase name}}.input';
 import {
   {{ pascalCase name }}Model,
   {{ pascalCasePlural name }}CursorConnection,
   {{ pascalCasePlural name }}OffsetConnection,
-} from '@infrastructure/http/graphql/models/{{kebabCase name}}.model';
+} from '@infrastructure/http/modules/{{kebabCase name}}/graphql/{{kebabCase name}}.model';
 import {
   {{ pascalCasePlural name }}Args,
   {{ pascalCase name }}FirstArgs,
@@ -47,13 +48,13 @@ import {
   {{ pascalCasePlural name }}CountArgs,
   Pagination{{ pascalCasePlural name }}CursorArgs,
   Pagination{{ pascalCasePlural name }}OffsetArgs,
-} from '@infrastructure/http/graphql/args/{{kebabCase name}}.args';
+} from '@infrastructure/http/modules/{{kebabCase name}}/graphql/{{kebabCase name}}.args';
 
 import { ADMIN_ROLES } from '@infrastructure/auth/auth';
 
 @Roles(ADMIN_ROLES)
 @Resolver(() => {{ pascalCase name }}Model)
-export class {{ pascalCase name }}Resolver {
+export class {{ pascalCase name }}Resolver implements {{ pascalCase name }}Contract {
   constructor(
     private readonly count{{ pascalCasePlural name }}UseCase: Count{{ pascalCasePlural name }}UseCase,
     private readonly update{{ pascalCase name }}UseCase: Update{{ pascalCase name }}UseCase,
@@ -75,23 +76,23 @@ export class {{ pascalCase name }}Resolver {
     private readonly paginationOffset{{ pascalCasePlural name }}UseCase: PaginationOffset{{ pascalCasePlural name }}UseCase,
   ) {}
 
-  @Query(() => Number)
+  @Query(() => Number, { name: '{{ camelCasePlural name }}Count' })
   @UseGuards(AuthGuard)
-  async {{ camelCasePlural name }}Count(@Args() args: {{ pascalCasePlural name }}CountArgs): Promise<number> {
+  async count(@Args() args: {{ pascalCasePlural name }}CountArgs): Promise<number> {
     return this.count{{ pascalCasePlural name }}UseCase.execute({ where: args.where });
   }
 
-  @Query(() => {{ pascalCase name }}Model)
+  @Query(() => {{ pascalCase name }}Model, { name: '{{ camelCase name }}First' })
   @UseGuards(AuthGuard)
-  async {{ camelCase name }}First(@Args() args: {{ pascalCase name }}FirstArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+  async findFirst(@Args() args: {{ pascalCase name }}FirstArgs): Promise<{{ pascalCase name }}ResponseDTO> {
     const {{ camelCase name }} = await this.findFirst{{ pascalCase name }}UseCase.execute({ where: args.where });
 
     return {{ pascalCase name }}Presenter.toHTTP({{ camelCase name }});
   }
 
-  @Query(() => {{ pascalCase name }}Model)
+  @Query(() => {{ pascalCase name }}Model, { name: '{{ camelCase name }}' })
   @UseGuards(AuthGuard)
-  async {{ camelCase name }}(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+  async findUnique(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
     const {{ camelCase name }} = await this.findUnique{{ pascalCase name }}UseCase.execute({
       where: args.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
     });
@@ -99,17 +100,17 @@ export class {{ pascalCase name }}Resolver {
     return {{ pascalCase name }}Presenter.toHTTP({{ camelCase name }});
   }
 
-  @Query(() => [{{ pascalCase name }}Model])
+  @Query(() => [{{ pascalCase name }}Model], { name: '{{ camelCasePlural name }}' })
   @UseGuards(AuthGuard)
-  async {{ camelCasePlural name }}(@Args() args: {{ pascalCasePlural name }}Args): Promise<{{ pascalCase name }}ResponseDTO[]> {
+  async findAll(@Args() args: {{ pascalCasePlural name }}Args): Promise<{{ pascalCase name }}ResponseDTO[]> {
     const {{ camelCasePlural name }} = await this.findAll{{ pascalCasePlural name }}UseCase.execute(args);
 
     return {{ camelCasePlural name }}.map({{ pascalCase name }}Presenter.toHTTP);
   }
 
-  @Query(() => {{ pascalCasePlural name }}OffsetConnection)
+  @Query(() => {{ pascalCasePlural name }}OffsetConnection, { name: '{{ camelCasePlural name }}PaginationOffset' })
   @UseGuards(AuthGuard)
-  async {{ camelCasePlural name }}PaginationOffset(
+  async paginationOffset(
     @Args() args: Pagination{{ pascalCasePlural name }}OffsetArgs,
   ): Promise<OffsetPagination<{{ pascalCase name }}ResponseDTO>> {
     const pagination = await this.paginationOffset{{ pascalCasePlural name }}UseCase.execute(args);
@@ -120,9 +121,9 @@ export class {{ pascalCase name }}Resolver {
     };
   }
 
-  @Query(() => {{ pascalCasePlural name }}CursorConnection)
+  @Query(() => {{ pascalCasePlural name }}CursorConnection, { name: '{{ camelCasePlural name }}PaginationCursor' })
   @UseGuards(AuthGuard)
-  async {{ camelCasePlural name }}PaginationCursor(
+  async paginationCursor(
     @Args() args: Pagination{{ pascalCasePlural name }}CursorArgs,
   ): Promise<RelayPagination<{{ pascalCase name }}ResponseDTO>> {
     const pagination = await this.paginationCursor{{ pascalCasePlural name }}UseCase.execute(args);
@@ -137,8 +138,8 @@ export class {{ pascalCase name }}Resolver {
     };
   }
 
-  @Mutation(() => {{ pascalCase name }}Model)
-  async create{{ pascalCase name }}(
+  @Mutation(() => {{ pascalCase name }}Model, { name: 'create{{ pascalCase name }}' })
+  async create(
     @Args('{{ camelCase name }}') {{ camelCase name }}: Create{{ pascalCase name }}Input,
   ): Promise<{{ pascalCase name }}ResponseDTO> {
     const new{{ pascalCase name }} = await this.create{{ pascalCase name }}UseCase.execute({{ camelCase name }});
@@ -146,8 +147,8 @@ export class {{ pascalCase name }}Resolver {
     return {{ pascalCase name }}Presenter.toHTTP(new{{ pascalCase name }});
   }
 
-  @Mutation(() => [{{ pascalCase name }}Model])
-  async createMany{{ pascalCasePlural name }}(
+  @Mutation(() => [{{ pascalCase name }}Model], { name: 'createMany{{ pascalCasePlural name }}' })
+  async createMany(
     @Args('{{ camelCasePlural name }}', { type: () => [Create{{ pascalCase name }}Input] }) {{ camelCasePlural name }}: Create{{ pascalCase name }}Input[],
   ): Promise<{{ pascalCase name }}ResponseDTO[]> {
     const result = await this.createMany{{ pascalCasePlural name }}UseCase.execute({{ camelCasePlural name }});
@@ -155,9 +156,9 @@ export class {{ pascalCase name }}Resolver {
     return result.map({{ pascalCase name }}Presenter.toHTTP);
   }
 
-  @Mutation(() => {{ pascalCase name }}Model)
+  @Mutation(() => {{ pascalCase name }}Model, { name: 'update{{ pascalCase name }}' })
   @UseGuards(AuthGuard)
-  async update{{ pascalCase name }}(
+  async update(
     @Args('{{ camelCase name }}') {{ camelCase name }}: Update{{ pascalCase name }}Input,
   ): Promise<{{ pascalCase name }}ResponseDTO> {
     const updated = await this.update{{ pascalCase name }}UseCase.execute({
@@ -168,9 +169,9 @@ export class {{ pascalCase name }}Resolver {
     return {{ pascalCase name }}Presenter.toHTTP(updated);
   }
 
-  @Mutation(() => [{{ pascalCase name }}Model])
+  @Mutation(() => [{{ pascalCase name }}Model], { name: 'updateMany{{ pascalCasePlural name }}' })
   @UseGuards(AuthGuard)
-  async updateMany{{ pascalCasePlural name }}(
+  async updateMany(
     @Args('{{ camelCasePlural name }}', { type: () => [Update{{ pascalCase name }}Input] }) {{ camelCasePlural name }}: Update{{ pascalCase name }}Input[],
   ): Promise<{{ pascalCase name }}ResponseDTO[]> {
     const payload = {{ camelCasePlural name }}.map(({ data, where }) => ({
@@ -183,9 +184,9 @@ export class {{ pascalCase name }}Resolver {
     return result.map({{ pascalCase name }}Presenter.toHTTP);
   }
 
-  @Mutation(() => {{ pascalCase name }}Model)
+  @Mutation(() => {{ pascalCase name }}Model, { name: 'delete{{ pascalCase name }}' })
   @UseGuards(AuthGuard)
-  async delete{{ pascalCase name }}(
+  async delete(
     @Args('{{ camelCase name }}') {{ camelCase name }}: Delete{{ pascalCase name }}Input,
   ): Promise<{{ pascalCase name }}ResponseDTO> {
     const result = await this.delete{{ pascalCase name }}UseCase.execute({
@@ -195,9 +196,9 @@ export class {{ pascalCase name }}Resolver {
     return {{ pascalCase name }}Presenter.toHTTP(result);
   }
 
-  @Mutation(() => [{{ pascalCase name }}Model])
+  @Mutation(() => [{{ pascalCase name }}Model], { name: 'deleteMany{{ pascalCasePlural name }}' })
   @UseGuards(AuthGuard)
-  async deleteMany{{ pascalCasePlural name }}(
+  async deleteMany(
     @Args('{{ camelCasePlural name }}', { type: () => [Delete{{ pascalCase name }}Input] }) {{ camelCasePlural name }}: Delete{{ pascalCase name }}Input[],
   ): Promise<{{ pascalCase name }}ResponseDTO[]> {
     const payload = {{ camelCasePlural name }}.map(({ where }) => ({
@@ -210,9 +211,9 @@ export class {{ pascalCase name }}Resolver {
   }
 
 {{#if (some fields "name" "active")}}
-  @Mutation(() => {{ pascalCase name }}Model)
+  @Mutation(() => {{ pascalCase name }}Model, { name: 'activate{{ pascalCase name }}' })
   @UseGuards(AuthGuard)
-  async activate{{ pascalCase name }}(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+  async activate(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
     const {{ camelCase name }} = await this.activate{{ pascalCase name }}UseCase.execute({
       where: args.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
     });
@@ -222,9 +223,9 @@ export class {{ pascalCase name }}Resolver {
 {{/if}}
 
 {{#if (some fields "name" "active")}}
-  @Mutation(() => {{ pascalCase name }}Model)
+  @Mutation(() => {{ pascalCase name }}Model, { name: 'deactivate{{ pascalCase name }}' })
   @UseGuards(AuthGuard)
-  async deactivate{{ pascalCase name }}(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
+  async deactivate(@Args() args: {{ pascalCase name }}UniqueArgs): Promise<{{ pascalCase name }}ResponseDTO> {
     const {{ camelCase name }} = await this.deactivate{{ pascalCase name }}UseCase.execute({
       where: args.where{{#if (hasMoreUniques fields)}} as Where{{ pascalCase name }}Unique{{/if}},
     });

@@ -12,6 +12,7 @@ const env = (name: string): string | undefined =>
   process.env[`NEST_STRATA_${name}`] ?? process.env[`SIMBA_TUI_${name}`];
 
 export const CLI = {
+  rest: hasFlag('--rest'),
   overwrite: hasFlag('--yes'),
   runLint: !hasFlag('--no-lint'),
   animated: process.env.CI !== 'true',
@@ -30,6 +31,10 @@ export const FLAGS: { flag: string; description: string }[] = [
   {
     flag: '--model <Name>',
     description: 'Non-interactive: generate every layer for one model',
+  },
+  {
+    flag: '--rest',
+    description: 'Also generate REST routes with docs, besides GraphQL',
   },
   {
     flag: '--theme <name>',

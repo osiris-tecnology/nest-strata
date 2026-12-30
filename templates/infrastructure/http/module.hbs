@@ -1,0 +1,47 @@
+import { Module } from '@nestjs/common';
+
+import { Count{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/count-{{kebabCasePlural name}}/Count{{pascalCasePlural name}}UseCase';
+import { Update{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/update-{{kebabCase name}}/Update{{pascalCase name}}UseCase';
+import { Delete{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/delete-{{kebabCase name}}/Delete{{pascalCase name}}UseCase';
+import { Create{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/create-{{kebabCase name}}/Create{{pascalCase name}}UseCase';
+import { FindAll{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/find-all-{{kebabCasePlural name}}/FindAll{{pascalCasePlural name}}UseCase';
+import { FindFirst{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/find-first-{{kebabCase name}}/FindFirst{{pascalCase name}}UseCase';
+import { FindUnique{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/find-unique-{{kebabCase name}}/FindUnique{{pascalCase name}}UseCase';
+import { CreateMany{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/create-many-{{kebabCasePlural name}}/CreateMany{{pascalCasePlural name}}UseCase';
+import { DeleteMany{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/delete-many-{{kebabCasePlural name}}/DeleteMany{{pascalCasePlural name}}UseCase';
+import { UpdateMany{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/update-many-{{kebabCasePlural name}}/UpdateMany{{pascalCasePlural name}}UseCase';
+import { PaginationCursor{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/pagination-cursor-{{kebabCasePlural name}}/PaginationCursor{{pascalCasePlural name}}UseCase';
+import { PaginationOffset{{pascalCasePlural name}}UseCase } from '@application/use-cases/{{kebabCase name}}/pagination-offset-{{kebabCasePlural name}}/PaginationOffset{{pascalCasePlural name}}UseCase';
+{{#if (some fields "name" "active")}}
+import { Activate{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/activate-{{kebabCase name}}/Activate{{pascalCase name}}UseCase';
+import { Deactivate{{pascalCase name}}UseCase } from '@application/use-cases/{{kebabCase name}}/deactivate-{{kebabCase name}}/Deactivate{{pascalCase name}}UseCase';
+{{/if}}
+
+import { DatabaseModule } from '@infrastructure/adapters/persistence/prisma/database.module';
+
+import { LoadersModule } from '@infrastructure/http/graphql/loaders/loaders.module';
+import { {{pascalCase name}}Resolver } from '@infrastructure/http/modules/{{kebabCase name}}/graphql/{{kebabCase name}}.resolver';
+
+@Module({
+  imports: [DatabaseModule, LoadersModule],
+  providers: [
+    {{pascalCase name}}Resolver,
+    Count{{pascalCasePlural name}}UseCase,
+    Update{{pascalCase name}}UseCase,
+    Delete{{pascalCase name}}UseCase,
+    Create{{pascalCase name}}UseCase,
+    FindAll{{pascalCasePlural name}}UseCase,
+    FindFirst{{pascalCase name}}UseCase,
+    FindUnique{{pascalCase name}}UseCase,
+    CreateMany{{pascalCasePlural name}}UseCase,
+    DeleteMany{{pascalCasePlural name}}UseCase,
+    UpdateMany{{pascalCasePlural name}}UseCase,
+    PaginationCursor{{pascalCasePlural name}}UseCase,
+    PaginationOffset{{pascalCasePlural name}}UseCase,
+{{#if (some fields "name" "active")}}
+    Activate{{pascalCase name}}UseCase,
+    Deactivate{{pascalCase name}}UseCase,
+{{/if}}
+  ],
+})
+export class {{pascalCase name}}Module {}

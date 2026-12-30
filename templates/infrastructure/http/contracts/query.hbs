@@ -1,0 +1,94 @@
+import { Contract } from '@infrastructure/http/contracts/decorators/contract.decorator';
+import { {{pascalCase name}}WhereUniqueDTO } from '@infrastructure/http/modules/{{kebabCase name}}/contract/{{kebabCase name}}.input';
+import { type DocumentationProps } from '@infrastructure/http/contracts/documentation/documentation';
+import {
+  {{pascalCase name}}WhereDTO,
+  {{pascalCase name}}OrderByWithRelationDTO,
+} from '@infrastructure/http/contracts/generated/filters';
+import {
+  LIMIT_FIELD,
+  PAGE_FIELDS,
+  CURSOR_FIELDS,
+} from '@infrastructure/http/contracts/pagination/pagination.contract';
+
+const WHERE_FIELD = {
+  optional: true,
+  type: () => {{pascalCase name}}WhereDTO,
+  example: { id: { in: ['0198b7f0-5f0e-7c3a-9d53-0f2b6f6f1c11'] } },
+  description:
+    'Which {{wordsPlural name}} to return. Accepts `AND`, `OR`, `NOT`, related records and every operator of each field',
+} as const;
+
+const ORDER_FIELD = {
+  optional: true,
+  example: { id: 'desc' },
+  type: () => {{pascalCase name}}OrderByWithRelationDTO,
+  description: 'Field and direction to sort by',
+} as const;
+
+@Contract
+export class Count{{pascalCasePlural name}}DTO {
+  static readonly documentation: DocumentationProps<Count{{pascalCasePlural name}}DTO> = {
+    where: WHERE_FIELD,
+  };
+
+  where?: {{pascalCase name}}WhereDTO;
+}
+
+@Contract
+export class FindFirst{{pascalCase name}}DTO {
+  static readonly documentation: DocumentationProps<FindFirst{{pascalCase name}}DTO> = {
+    where: WHERE_FIELD,
+  };
+
+  where?: {{pascalCase name}}WhereDTO;
+}
+
+@Contract
+export class FindUnique{{pascalCase name}}DTO {
+  static readonly documentation: DocumentationProps<FindUnique{{pascalCase name}}DTO> = {
+    where: {
+      type: () => {{pascalCase name}}WhereUniqueDTO,
+      description: 'Which {{words name}} to return',
+    },
+  };
+
+  where: {{pascalCase name}}WhereUniqueDTO;
+}
+
+@Contract
+export class FindAll{{pascalCasePlural name}}DTO {
+  static readonly documentation: DocumentationProps<FindAll{{pascalCasePlural name}}DTO> = {
+    where: WHERE_FIELD,
+    order: ORDER_FIELD,
+    limit: LIMIT_FIELD,
+  };
+
+  limit: number;
+  where?: {{pascalCase name}}WhereDTO;
+  order?: {{pascalCase name}}OrderByWithRelationDTO;
+}
+
+@Contract
+export class PaginationCursor{{pascalCasePlural name}}DTO {
+  static readonly documentation: DocumentationProps<PaginationCursor{{pascalCasePlural name}}DTO> =
+    { ...CURSOR_FIELDS, where: WHERE_FIELD, order: ORDER_FIELD };
+
+  last?: number;
+  after?: string;
+  first?: number;
+  before?: string;
+  where?: {{pascalCase name}}WhereDTO;
+  order?: {{pascalCase name}}OrderByWithRelationDTO;
+}
+
+@Contract
+export class PaginationOffset{{pascalCasePlural name}}DTO {
+  static readonly documentation: DocumentationProps<PaginationOffset{{pascalCasePlural name}}DTO> =
+    { ...PAGE_FIELDS, where: WHERE_FIELD, order: ORDER_FIELD };
+
+  page?: number;
+  limit?: number;
+  where?: {{pascalCase name}}WhereDTO;
+  order?: {{pascalCase name}}OrderByWithRelationDTO;
+}
